@@ -59,6 +59,8 @@ namespace APIServer.PwdMan
 
         DbUser GetUserFromToken(string authenticationToken, bool useLongLivedToken = false);
 
+        DbUser VerifyPasskeyRegistrationPassword(string authenticationToken, string password, string ipAddress);
+
         bool HasRole(DbUser user, string roleName);
 
         UserModel GetUser(string authenticationToken, bool details = false);

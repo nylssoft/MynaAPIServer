@@ -678,6 +678,28 @@ namespace APIServer.PwdMan
             return user;
         }
 
+        public DbUser VerifyPasskeyRegistrationPassword(string authenticationToken, string password, string ipAddress)
+        {
+            var user = GetUserFromToken(authenticationToken);
+            var dbContext = GetDbContext();
+            var opt = GetOptions();
+            var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            var hasher = new PasswordHasher<string>();
+            if (hasher.VerifyHashedPassword(user.Name, user.PasswordHash, password) == PasswordVerificationResult.Failed)
+            {
+                loginIpAddress.Failed += 1;
+                dbContext.SaveChanges();
+                if (loginIpAddress.Failed >= opt.MaxLoginTryCount)
+                {
+                    throw new UnauthorizedAndLockedException();
+                }
+                throw new InvalidOldPasswordException();
+            }
+            loginIpAddress.Failed = 0;
+            dbContext.SaveChanges();
+            return user;
+        }
+
         public bool HasRole(DbUser user, string roleName)
         {
             logger.LogDebug("Has user '{name}' role '{roleName}'.", user.Name, roleName);

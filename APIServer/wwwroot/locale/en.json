@@ -8,6 +8,7 @@
   "AUDIT_LOGIN_PIN_1": "Logged in with PIN for IP address {0}.",
   "AUDIT_LOGIN_2FA_1": "Logged in with two factor authentication for IP address {0}.",
   "AUDIT_LOGOUT": "Logged out on all devices.",
+  "AUDIT_PASSKEY_REGISTERED": "Registered a passkey.",
 
   "BUTTON_ACTIVATE_TWO_FACTOR": "Activate now!",
   "BUTTON_ADD_PROFILE_PHOTO": "Add profile picture",

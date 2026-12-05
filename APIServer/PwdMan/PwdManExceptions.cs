@@ -91,6 +91,22 @@ namespace APIServer.PwdMan
         }
     }
 
+    public class InvalidPasskeyRegistrationException : APIException
+    {
+        public InvalidPasskeyRegistrationException() :
+            base("ERROR_INVALID_PASSKEY_REGISTRATION", 400)
+        {
+        }
+    }
+
+    public class PasskeyRegistrationUnavailableException : APIException
+    {
+        public PasskeyRegistrationUnavailableException() :
+            base("ERROR_PASSKEY_REGISTRATION_UNAVAILABLE", 503)
+        {
+        }
+    }
+
     public class InvalidSecurityCodeException : APIException
     {
         public InvalidSecurityCodeException() :

@@ -168,6 +168,31 @@ namespace APIServer.PwdMan
             return new JsonResult(PwdManService.UnlockUser(GetToken(), username));
         }
 
+        [HttpPost]
+        [Route("api/pwdman/user/passkeys/registration/options")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> StartPasskeyRegistrationAsync(
+            [FromBody] StartPasskeyRegistrationModel request, [FromServices] PasskeyRegistrationService service)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            var result = await service.StartAsync(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(), HttpContext.RequestAborted);
+            return new JsonResult(result);
+        }
+
+        [HttpPost]
+        [Route("api/pwdman/user/passkeys/registration")]
+        [RequestSizeLimit(131072)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> CompletePasskeyRegistrationAsync(
+            [FromBody] CompletePasskeyRegistrationModel request, [FromServices] PasskeyRegistrationService service)
+        {
+            if (request == null || string.IsNullOrEmpty(request.RegistrationId) || request.Credential == null) throw new MissingParameterException();
+            if (request.RegistrationId.Length != 64 || request.Name?.Length > 100) throw new InvalidParameterException();
+            var id = await service.CompleteAsync(GetToken(), request, HttpContext.RequestAborted);
+            return new JsonResult(new { Id = id });
+        }
+
         [HttpPut]
         [Route("api/pwdman/user/2fa")]
         public IActionResult GenerateUser2FAKey([FromBody] bool forceNew)

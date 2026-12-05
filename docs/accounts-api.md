@@ -19,7 +19,17 @@ Account endpoints are under `/api/pwdman`. Authenticated requests send the login
 
 The registration request must be approved before profile creation. Registration and reset requests may require a Friendly Captcha response; see the [Friendly Captcha guide](friendly-captcha.md). The login response supplies the token used by authenticated endpoints. If 2FA is enabled, complete the second-factor step before using account APIs.
 
-The database includes a nullable passkey user handle and a `UserPasskeys` table for future WebAuthn credentials. This is schema preparation only: passkey registration and login are not yet available. Future registration must generate a unique, random 32-byte handle per account and store only credential public keys, never private keys.
+## Passkey registration
+
+Passkey registration is available as a server API for existing accounts. Passkey sign-in and the portal UI are not yet implemented; existing password and 2FA login are unchanged.
+
+Configure `PwdMan:Passkeys` with a stable `RelyingPartyId` (a domain, without scheme or port), a `RelyingPartyName`, and an explicit `Origins` array, for example `https://portal.example.com`. Each origin must be HTTPS and use the RP ID or a subdomain of it. For local development only, `http://localhost` with an optional port is also accepted when the RP ID is `localhost`. The origin is the browser page's origin, not necessarily the API server's. Use HTTPS for API requests as well, except for local development. Do not derive these settings from request headers; changing the RP ID later makes existing credentials unusable with the new RP ID. Without valid configuration the registration endpoints return `ERROR_PASSKEY_REGISTRATION_UNAVAILABLE` (503).
+
+1. Sign in normally, including 2FA if enabled. Send `POST /api/pwdman/user/passkeys/registration/options` with the login token in the `token` header and JSON `{ "password": "..." }`. The password is verified again and failed attempts use the existing IP-based lockout. The response has `registrationId` and `publicKey` fields.
+2. Convert the base64url-encoded binary members of `publicKey` to byte arrays (or use `PublicKeyCredential.parseCreationOptionsFromJSON` in a supporting browser), and pass the result to `navigator.credentials.create({ publicKey })`. User verification and a discoverable credential are required.
+3. Send `POST /api/pwdman/user/passkeys/registration` with the **same** login token and JSON `{ "registrationId": "...", "name": "Optional label", "credential": { ... } }`. The credential must use WebAuthn JSON form: `id`, `rawId`, `type`, `response.attestationObject`, `response.clientDataJSON`, `response.transports` and `clientExtensionResults`, with binary values base64url-encoded. The label is optional and limited to 100 characters. Success returns `{ "id": 123 }` with the new database row ID.
+
+The five-minute challenge is stored only in this server process, bound to the account and login token, and consumed once even if verification fails. Restarts invalidate pending registrations; deployments with multiple instances need sticky routing or shared atomic challenge storage. A failed or expired ceremony must start again. Invalid ceremonies return `ERROR_INVALID_PASSKEY_REGISTRATION` (400). Only the credential public key is stored; the authenticator retains the private key.
 
 ## Profile and administration
 
