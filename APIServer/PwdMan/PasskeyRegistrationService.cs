@@ -106,11 +106,18 @@ namespace APIServer.PwdMan
                 Name = request.Name,
                 CreatedUtc = timeProvider.GetUtcNow().UtcDateTime
             };
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            // Lock the account until the credential is saved, so revocation cannot miss it.
+            var updated = await db.DbUsers.Where(u => u.Id == user.Id && u.LoginEnabled &&
+                    u.SessionVersion == user.SessionVersion && u.LogoutUtc == user.LogoutUtc && u.PasswordHash == user.PasswordHash)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.SessionVersion, u => u.SessionVersion), cancellationToken);
+            if (updated != 1) throw new InvalidPasskeyRegistrationException();
             db.DbUserPasskeys.Add(passkey);
             db.DbAuditItems.Add(new DbAudit { DbUserId = user.Id, PerformedUtc = timeProvider.GetUtcNow().UtcDateTime, Action = "AUDIT_PASSKEY_REGISTERED" });
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_UserPasskeys_CredentialId" })
             {

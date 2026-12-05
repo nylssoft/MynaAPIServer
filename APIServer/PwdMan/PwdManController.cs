@@ -199,6 +199,17 @@ namespace APIServer.PwdMan
         }
 
         [HttpPost]
+        [Route("api/pwdman/user/secure")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> SecureAccount([FromBody] SecureAccountModel request, [FromQuery] string locale)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            await PwdManService.SecureAccountAsync(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(), locale, HttpContext.RequestAborted);
+            return new JsonResult(true);
+        }
+
+        [HttpPost]
         [Route("api/pwdman/user/passkeys/registration/options")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> StartPasskeyRegistrationAsync(

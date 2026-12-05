@@ -68,6 +68,8 @@ namespace APIServer.PwdMan
 
         void RemovePasskey(string authenticationToken, long id, string password, string ipAddress);
 
+        Task SecureAccountAsync(string authenticationToken, string password, string ipAddress, string locale, CancellationToken cancellationToken);
+
         bool HasRole(DbUser user, string roleName);
 
         UserModel GetUser(string authenticationToken, bool details = false);

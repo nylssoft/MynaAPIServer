@@ -43,4 +43,9 @@ namespace APIServer.PwdMan.Model
     {
         public string Password { get; set; }
     }
+
+    public class SecureAccountModel
+    {
+        public string Password { get; set; }
+    }
 }

@@ -86,6 +86,9 @@ namespace APIServer.Database
             _ = builder.Entity<DbUser>()
                 .HasIndex(u => u.PasskeyUserHandle)
                 .IsUnique();
+            _ = builder.Entity<DbUser>()
+                .Property(u => u.SessionVersion)
+                .IsConcurrencyToken();
             _ = builder.Entity<DbUserPasskey>()
                 .HasIndex(p => p.CredentialId)
                 .IsUnique();

@@ -91,6 +91,14 @@ namespace APIServer.PwdMan
         }
     }
 
+    public class AccountSecurityConflictException : APIException
+    {
+        public AccountSecurityConflictException() :
+            base("ERROR_ACCOUNT_SECURITY_CONFLICT", 409)
+        {
+        }
+    }
+
     public class InvalidPasskeyAuthenticationException : APIException
     {
         public InvalidPasskeyAuthenticationException() :

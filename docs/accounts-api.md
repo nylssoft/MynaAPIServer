@@ -19,6 +19,10 @@ Account endpoints are under `/api/pwdman`. Authenticated requests send the login
 
 The registration request must be approved before profile creation. Registration and reset requests may require a Friendly Captcha response; see the [Friendly Captcha guide](friendly-captcha.md). The login response supplies the token used by authenticated endpoints. If 2FA is enabled, complete the second-factor step before using account APIs.
 
+A successful password reset revokes existing login and long-lived tokens, including pending TOTP login tokens, while preserving passkeys and TOTP settings. Log in again using the new password and TOTP if configured, or use an existing passkey. A concurrent account security change can return `ERROR_ACCOUNT_SECURITY_CONFLICT` (409); retry the operation.
+
+The session-version database migration must be applied before running the new server. For multi-instance deployments, update all instances before relying on these revocations: older server versions do not enforce the session version. Previously issued tokens remain valid until they expire or the account's sessions are revoked.
+
 ## Passkey registration
 
 Passkey registration and sign-in are available as server APIs for existing accounts. The portal UI is not yet implemented; existing password and 2FA login are unchanged. See the [passkey flow guide](passkeys.md) for a step-by-step explanation and current limitations.
@@ -49,7 +53,13 @@ All management endpoints require the fully authenticated login token in the `tok
 | `PUT` | `/api/pwdman/user/passkeys/{id}` | JSON `{ "name": "My device" }`; the name may be null or empty to clear it and is limited to 100 characters. Returns `true`. |
 | `DELETE` | `/api/pwdman/user/passkeys/{id}` | JSON `{ "password": "..." }`; confirms the account password with the existing IP-based lockout. Returns `true` and records an audit event. |
 
-Removing the last passkey is allowed: existing password and TOTP login remain available. Deletion prevents future sign-in with that credential, but does not remove it from the authenticator, revoke already-issued login or long-lived tokens, or cancel a separate in-progress registration. Use the existing logout operation to revoke sessions when needed. Use HTTPS for requests containing passwords except in local development.
+Removing the last passkey is allowed: existing password and TOTP login remain available. Deletion prevents future sign-in with that credential, but does not remove it from the authenticator, revoke already-issued login or long-lived tokens, or cancel a separate in-progress registration. Use HTTPS for requests containing passwords except in local development.
+
+## Secure an account
+
+`POST /api/pwdman/user/secure?locale={locale}` requires a fully authenticated login token in the `token` header and JSON `{ "password": "..." }`. Password confirmation uses the existing IP-based lockout. On success it returns `true`, revokes all login and long-lived tokens (including the current token and pending TOTP tokens), removes all passkeys, and records an audit event. Pending registrations cannot complete after the operation, including when completion races with it. Concurrent account security changes can return `ERROR_ACCOUNT_SECURITY_CONFLICT` (409); sign in again and retry if needed.
+
+If the `TemplateIdAccountSecured` email template and email service are configured, a notification is sent; delivery errors are logged and do not roll back the completed operation. The password, TOTP configuration, data-protection key and passkeys stored on authenticators are not changed. For a suspected compromise, change the account password and review other credentials and devices separately.
 
 ## Profile and administration
 

@@ -571,6 +571,10 @@ namespace APIServer.Migrations.DbPostgres
                     b.Property<string>("SecKey")
                         .HasColumnType("text");
 
+                    b.Property<long>("SessionVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
                     b.Property<long>("StorageQuota")
                         .HasColumnType("bigint");
 

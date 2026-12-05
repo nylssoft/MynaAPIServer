@@ -6,7 +6,7 @@ This guide describes how the server's passkey flows work and what a client must 
 
 The server has APIs for registering a passkey on an existing account and signing in with it. Password sign-in remains available. The portal client does not yet offer passkey registration or sign-in, and the flows have not yet been tested end to end with a real browser and authenticator.
 
-The server also provides APIs to list, rename, and remove an account's passkeys. The portal does not yet expose them. Recovery and session-revocation policies need further work before treating passkeys as a complete account-access solution.
+The server also provides APIs to list, rename, and remove an account's passkeys, and to secure an account by revoking sessions and removing all passkeys. The portal does not yet expose them. A recovery policy for users unable to sign in remains necessary.
 
 ## How a passkey works
 
@@ -65,11 +65,13 @@ A successful passkey sign-in with user verification does **not** require a separ
 
 A signed-in user can list their own passkeys, rename their labels, and remove credentials using the [management APIs](accounts-api.md#passkey-management). Removing a passkey also requires the account password and records an audit event. The last passkey can be removed; password and configured TOTP sign-in remain available.
 
-Removal prevents future sign-in with that credential, but does not delete the copy on the authenticator or revoke sessions that were already issued. A user who suspects a compromised account can use the existing logout operation to revoke sessions. A separate registration already in progress is not cancelled by removal.
+Removal prevents future sign-in with that credential, but does not delete the copy on the authenticator or revoke sessions that were already issued. A separate registration already in progress is not cancelled by removal.
+
+For a suspected compromise, the [account security API](accounts-api.md#secure-an-account) revokes sessions and removes all registered passkeys, including credentials racing with the operation. It requires a fully authenticated session and the account password. Remove obsolete passkeys from authenticators separately, change the account password, and review other credentials and devices. A normal password reset instead revokes sessions but preserves passkeys and TOTP.
 
 ## Operational considerations
 
 - Registration and sign-in challenges expire after five minutes and are kept in the server process. Restarting it invalidates pending attempts. Multiple server instances require sticky routing or shared atomic challenge storage; shared storage is not implemented.
 - A failed sign-in, including a database concurrency conflict, needs a fresh challenge and a new ceremony. The sign-in options endpoint limits pending challenges to 20 per IP and 4096 per server process.
 - Changing the relying-party ID makes existing passkeys unusable with the new ID. Unrelated domains cannot share the current single relying-party configuration; localhost and production use separate passkeys.
-- Users still need an appropriate recovery method if they lose access to their authenticator. Existing password and account recovery behavior is unchanged.
+- Users still need an appropriate recovery method if they lose access to their authenticator, particularly if they cannot complete the configured TOTP step. Password reset preserves passkeys and TOTP while revoking sessions.

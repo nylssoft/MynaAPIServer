@@ -1,0 +1,4 @@
+{
+  "Subject": "Account security action",
+  "PlainText": "Hello {{Name}},\n\nYour account was secured from IP address {{IPAddress}}. All sessions were revoked and all registered passkeys were removed from the server.\n\nIf you did not initiate this action, change your password and review your account security. Passkeys may still be present on your devices and can be removed there.\n\nThis is an automatically generated message."
+}
