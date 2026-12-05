@@ -34,6 +34,8 @@ namespace APIServer.Database
 
         public DbSet<DbUserClient> DbUserClients { get; set; }
 
+        public DbSet<DbUserPasskey> DbUserPasskeys { get; set; }
+
         public DbSet<DbRole> DbRoles { get; set; }
 
         public DbSet<DbRegistration> DbRegistrations { get; set; }
@@ -81,6 +83,17 @@ namespace APIServer.Database
             _ = builder.Entity<DbUser>()
                 .HasIndex(u => u.Email)
                 .IsUnique();
+            _ = builder.Entity<DbUser>()
+                .HasIndex(u => u.PasskeyUserHandle)
+                .IsUnique();
+            _ = builder.Entity<DbUserPasskey>()
+                .HasIndex(p => p.CredentialId)
+                .IsUnique();
+            _ = builder.Entity<DbUserPasskey>()
+                .HasOne(p => p.DbUser)
+                .WithMany(u => u.Passkeys)
+                .HasForeignKey(p => p.DbUserId)
+                .OnDelete(DeleteBehavior.Cascade);
             _ = builder.Entity<DbSetting>()
                 .HasIndex(s => s.Key)
                 .IsUnique();

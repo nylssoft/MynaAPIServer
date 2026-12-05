@@ -19,6 +19,8 @@ Account endpoints are under `/api/pwdman`. Authenticated requests send the login
 
 The registration request must be approved before profile creation. Registration and reset requests may require a Friendly Captcha response; see the [Friendly Captcha guide](friendly-captcha.md). The login response supplies the token used by authenticated endpoints. If 2FA is enabled, complete the second-factor step before using account APIs.
 
+The database includes a nullable passkey user handle and a `UserPasskeys` table for future WebAuthn credentials. This is schema preparation only: passkey registration and login are not yet available. Future registration must generate a unique, random 32-byte handle per account and store only credential public keys, never private keys.
+
 ## Profile and administration
 
 | Method | Path | Purpose |

@@ -69,5 +69,9 @@ namespace APIServer.Database
         public string SecKey { get; set; }
 
         public string PinHash { get; set; }
+
+        public byte[] PasskeyUserHandle { get; set; }
+
+        public List<DbUserPasskey> Passkeys { get; set; }
     }
 }
