@@ -22,6 +22,8 @@ using APIServer.PasswordGenerator;
 using APIServer.PwdMan.Model;
 using Azure;
 using Azure.Communication.Email;
+using Fido2NetLib;
+using Fido2NetLib.Objects;
 using Markdig;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -29,9 +31,11 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.IO;
@@ -43,6 +47,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace APIServer.PwdMan
@@ -51,7 +56,9 @@ namespace APIServer.PwdMan
         IConfiguration configuration,
         ILogger<PwdManService> logger,
         DbPostgresContext dbPostgresContext,
-        IMemoryCache memoryCache) : IPwdManService
+        IMemoryCache memoryCache,
+        PasskeyFidoFactory passkeyFidoFactory,
+        PasskeyAuthenticationStore passkeyAuthenticationStore) : IPwdManService
     {
         public IConfiguration Configuration { get; } = configuration;
 
@@ -1106,6 +1113,121 @@ namespace APIServer.PwdMan
 
         // --- authentication
 
+        public object StartPasskeyAuthentication(string ipAddress)
+        {
+            var fido = passkeyFidoFactory.Create(false);
+            var options = fido.GetAssertionOptions(new GetAssertionOptionsParams
+            {
+                AllowedCredentials = [],
+                UserVerification = UserVerificationRequirement.Required
+            });
+            var authenticationId = passkeyAuthenticationStore.Add(ipAddress, options);
+            using var json = JsonDocument.Parse(options.ToJson());
+            return new { AuthenticationId = authenticationId, PublicKey = json.RootElement.Clone() };
+        }
+
+        public async Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string locale, CancellationToken cancellationToken)
+        {
+            var fido = passkeyFidoFactory.Create(false);
+            var options = passkeyAuthenticationStore.Take(authentication.AuthenticationId);
+            var assertion = authentication.Credential;
+            if (assertion?.RawId == null || assertion.RawId.Length == 0 || assertion.RawId.Length > 1023 ||
+                assertion.Response?.UserHandle == null || assertion.Response.UserHandle.Length is 0 or > 64)
+            {
+                throw new InvalidPasskeyAuthenticationException();
+            }
+
+            try
+            {
+                return await VerifyPasskeyAndSignInAsync(authentication, assertion, options, fido, ipAddress, locale, cancellationToken);
+            }
+            catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected)
+            {
+                logger.LogWarning("Passkey authentication transaction conflicted: {SqlState}", ex.SqlState);
+                throw new PasskeyAuthenticationUnavailableException();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
+            {
+                logger.LogWarning("Passkey authentication transaction conflicted: {SqlState}", ((PostgresException)ex.InnerException).SqlState);
+                throw new PasskeyAuthenticationUnavailableException();
+            }
+            catch (InvalidOperationException ex) when (
+                ex.InnerException is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected } } ||
+                ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
+            {
+                logger.LogWarning("Passkey authentication transaction conflicted: {Error}", ex.Message);
+                throw new PasskeyAuthenticationUnavailableException();
+            }
+        }
+
+        private async Task<AuthenticationResponseModel> VerifyPasskeyAndSignInAsync(PasskeyAuthenticationModel authentication, AuthenticatorAssertionRawResponse assertion, AssertionOptions options, Fido2 fido, string ipAddress, string locale, CancellationToken cancellationToken)
+        {
+            var dbContext = GetDbContext();
+            // Reject a concurrent credential or account update instead of signing in from stale state.
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var passkey = await dbContext.DbUserPasskeys
+                .SingleOrDefaultAsync(p => p.CredentialId == assertion.RawId, cancellationToken);
+            if (passkey == null) throw new InvalidPasskeyAuthenticationException();
+            var user = await dbContext.DbUsers.SingleOrDefaultAsync(u => u.Id == passkey.DbUserId, cancellationToken);
+            if (user == null || user.PasskeyUserHandle == null || passkey.SignCount < 0 || passkey.SignCount > uint.MaxValue)
+            {
+                throw new InvalidPasskeyAuthenticationException();
+            }
+
+            VerifyAssertionResult result;
+            try
+            {
+                result = await fido.MakeAssertionAsync(new MakeAssertionParams
+                {
+                    AssertionResponse = assertion,
+                    OriginalOptions = options,
+                    StoredPublicKey = passkey.PublicKey,
+                    StoredSignatureCounter = (uint)passkey.SignCount,
+                    IsUserHandleOwnerOfCredentialIdCallback = (args, _) => Task.FromResult(
+                        args.CredentialId.AsSpan().SequenceEqual(passkey.CredentialId) &&
+                        args.UserHandle.AsSpan().SequenceEqual(user.PasskeyUserHandle))
+                }, cancellationToken);
+                var parsed = AuthenticatorAssertionResponse.Parse(assertion);
+                if (parsed.AuthenticatorData.IsBackupEligible != passkey.BackupEligible)
+                {
+                    throw new InvalidPasskeyAuthenticationException();
+                }
+            }
+            catch (Fido2VerificationException ex)
+            {
+                logger.LogWarning("Passkey authentication verification failed: {Error}", ex.Message);
+                throw new InvalidPasskeyAuthenticationException();
+            }
+
+            if (!user.LoginEnabled) throw new AccountLoginDisabledException();
+            var opt = GetOptions();
+            var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            var now = DateTime.UtcNow;
+            passkey.SignCount = result.SignCount;
+            passkey.BackupState = result.IsBackedUp;
+            passkey.LastUsedUtc = now;
+            loginIpAddress.Failed = 0;
+            loginIpAddress.Succeeded += 1;
+            user.LoginTries += 1;
+            user.LastLoginTryUtc = now;
+            var (auditParam, sendLoginWarning) = TrackLoginClient(dbContext, user, authentication.ClientUUID, authentication.ClientName, ipAddress);
+            Audit(dbContext, user, "AUDIT_LOGIN_PASSKEY_1", auditParam);
+            var response = new AuthenticationResponseModel
+            {
+                Token = GenerateToken(user.Name, opt, false),
+                RequiresPass2 = false,
+                Username = user.Name,
+                LongLivedToken = user.UseLongLivedToken ? GenerateLongLivedToken(user.Name, opt) : null
+            };
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            if (sendLoginWarning)
+            {
+                await SendSecurityWarningEmailAsync(user, ipAddress, opt, GetValidLocale(locale, dbContext, user.Email));
+            }
+            return response;
+        }
+
         public async Task<AuthenticationResponseModel> AuthenticateAsync(AuthenticationModel authentication, string ipAddress, string locale)
         {
             logger.LogDebug("Authenticate '{username}', locale '{locale}' with client IP address {ipAddress}...", authentication.Username, locale, ipAddress);
@@ -1159,31 +1281,7 @@ namespace APIServer.PwdMan
             {
                 auditAction = "AUDIT_LOGIN_BASIC_2FA_1";
             }
-            string auditParam = ipAddress;
-            var sendLoginWarning = true;
-            if (!string.IsNullOrEmpty(authentication.ClientUUID))
-            {
-                sendLoginWarning = false;
-                var userClient = dbContext.DbUserClients.SingleOrDefault(client => client.DbUserId == user.Id && client.ClientUUID == authentication.ClientUUID);
-                if (userClient == null)
-                {
-                    // send warning only if at least one login from a different client was successfull
-                    if (dbContext.DbUserClients.Any(client => client.DbUserId == user.Id))
-                    {
-                        sendLoginWarning = true;
-                    }
-                    userClient = new DbUserClient
-                    {
-                        DbUserId = user.Id,
-                        ClientUUID = authentication.ClientUUID,
-                        ClientName = authentication.ClientName
-                    };
-                    dbContext.DbUserClients.Add(userClient);
-                }
-                userClient.LastLoginIPAddress = ipAddress;
-                userClient.LastLoginUTC = DateTime.UtcNow;
-                auditParam += $" [{userClient.ClientName},{userClient.ClientUUID}]";
-            }
+            var (auditParam, sendLoginWarning) = TrackLoginClient(dbContext, user, authentication.ClientUUID, authentication.ClientName, ipAddress);
             Audit(dbContext, user, auditAction, auditParam);
             dbContext.SaveChanges();
             var ret = new AuthenticationResponseModel { Token = token, RequiresPass2 = user.Requires2FA };
@@ -2279,6 +2377,27 @@ namespace APIServer.PwdMan
         }
 
         // --- private static
+
+        private static (string AuditParam, bool SendWarning) TrackLoginClient(DbMynaContext dbContext, DbUser user, string clientUuid, string clientName, string ipAddress)
+        {
+            var auditParam = ipAddress;
+            var sendWarning = true;
+            if (!string.IsNullOrEmpty(clientUuid))
+            {
+                sendWarning = false;
+                var client = dbContext.DbUserClients.SingleOrDefault(c => c.DbUserId == user.Id && c.ClientUUID == clientUuid);
+                if (client == null)
+                {
+                    sendWarning = dbContext.DbUserClients.Any(c => c.DbUserId == user.Id);
+                    client = new DbUserClient { DbUserId = user.Id, ClientUUID = clientUuid, ClientName = clientName };
+                    dbContext.DbUserClients.Add(client);
+                }
+                client.LastLoginIPAddress = ipAddress;
+                client.LastLoginUTC = DateTime.UtcNow;
+                auditParam += $" [{client.ClientName},{client.ClientUUID}]";
+            }
+            return (auditParam, sendWarning);
+        }
 
         private static void Audit(DbMynaContext dbContext, DbUser user, string action, params string[] actionParams)
         {

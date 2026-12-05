@@ -20,11 +20,9 @@ using APIServer.PwdMan.Model;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -36,14 +34,14 @@ namespace APIServer.PwdMan
     public class PasskeyRegistrationService(
         IPwdManService pwdManService,
         DbPostgresContext db,
-        IConfiguration configuration,
+        PasskeyFidoFactory fidoFactory,
         PasskeyRegistrationStore store,
         TimeProvider timeProvider,
         ILogger<PasskeyRegistrationService> logger)
     {
         public async Task<object> StartAsync(string token, string password, string ipAddress, CancellationToken cancellationToken)
         {
-            var fido = CreateFido();
+            var fido = fidoFactory.Create(true);
             var user = pwdManService.VerifyPasskeyRegistrationPassword(token, password, ipAddress);
             if (user.PasskeyUserHandle == null)
             {
@@ -72,7 +70,7 @@ namespace APIServer.PwdMan
 
         public async Task<long> CompleteAsync(string token, CompletePasskeyRegistrationModel request, CancellationToken cancellationToken)
         {
-            var fido = CreateFido();
+            var fido = fidoFactory.Create(true);
             var user = pwdManService.GetUserFromToken(token);
             var options = store.Take(request.RegistrationId, user.Id, token);
             if (!user.PasskeyUserHandle.AsSpan().SequenceEqual(options.User.Id))
@@ -120,43 +118,6 @@ namespace APIServer.PwdMan
                 throw new InvalidPasskeyRegistrationException();
             }
             return passkey.Id;
-        }
-
-        private Fido2 CreateFido()
-        {
-            var section = configuration.GetSection("PwdMan:Passkeys");
-            var rpId = section["RelyingPartyId"];
-            var rpName = section["RelyingPartyName"];
-            var origins = section.GetSection("Origins").Get<string[]>();
-            if (string.IsNullOrWhiteSpace(rpId) || Uri.CheckHostName(rpId) != UriHostNameType.Dns ||
-                string.IsNullOrWhiteSpace(rpName) || origins == null || origins.Length == 0 ||
-                origins.Any(origin => !IsValidOrigin(origin, rpId)))
-            {
-                logger.LogWarning("Passkey registration is unavailable: PwdMan:Passkeys configuration is missing or invalid.");
-                throw new PasskeyRegistrationUnavailableException();
-            }
-            return new Fido2(new Fido2Configuration
-            {
-                RPID = rpId,
-                RPName = rpName,
-                Origins = new HashSet<string>(origins, StringComparer.OrdinalIgnoreCase),
-                ChallengeSize = 32,
-                Timeout = 300000
-            });
-        }
-
-        private static bool IsValidOrigin(string origin, string rpId)
-        {
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) ||
-                !string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath != "/" ||
-                !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
-            {
-                return false;
-            }
-            var hostMatches = uri.Host.Equals(rpId, StringComparison.OrdinalIgnoreCase) ||
-                uri.Host.EndsWith("." + rpId, StringComparison.OrdinalIgnoreCase);
-            return hostMatches && (uri.Scheme == Uri.UriSchemeHttps ||
-                (uri.Scheme == Uri.UriSchemeHttp && uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)));
         }
     }
 }

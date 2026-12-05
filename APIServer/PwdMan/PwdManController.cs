@@ -326,6 +326,27 @@ namespace APIServer.PwdMan
         }
 
         [HttpPost]
+        [Route("api/pwdman/auth/passkey/options")]
+        [Consumes("application/json")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult StartPasskeyAuthentication()
+        {
+            return new JsonResult(PwdManService.StartPasskeyAuthentication(HttpContext.Connection.RemoteIpAddress.ToString()));
+        }
+
+        [HttpPost]
+        [Route("api/pwdman/auth/passkey")]
+        [RequestSizeLimit(131072)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> LoginWithPasskey([FromBody] PasskeyAuthenticationModel authentication, [FromQuery] string locale)
+        {
+            if (authentication == null || string.IsNullOrEmpty(authentication.AuthenticationId) || authentication.Credential == null) throw new MissingParameterException();
+            if (authentication.AuthenticationId.Length != 64 || authentication.ClientUUID?.Length > 128 || authentication.ClientName?.Length > 100) throw new InvalidParameterException();
+            var ipAddress = HttpContext.Connection.RemoteIpAddress.ToString();
+            return new JsonResult(await PwdManService.AuthenticatePasskeyAsync(authentication, ipAddress, locale, HttpContext.RequestAborted));
+        }
+
+        [HttpPost]
         [Route("api/pwdman/auth")]
         public async Task<IActionResult> Login([FromBody] AuthenticationModel authentication, [FromQuery] string locale)
         {

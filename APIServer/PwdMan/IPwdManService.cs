@@ -21,6 +21,7 @@ using APIServer.PwdMan.Model;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace APIServer.PwdMan
@@ -98,6 +99,10 @@ namespace APIServer.PwdMan
         // --- authentication
 
         Task<AuthenticationResponseModel> AuthenticateAsync(AuthenticationModel authentication, string ipAddress, string locale);
+
+        object StartPasskeyAuthentication(string ipAddress);
+
+        Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string locale, CancellationToken cancellationToken);
 
         AuthenticationResponseModel AuthenticateTOTP(string token, string totp, string ipAddress);
 

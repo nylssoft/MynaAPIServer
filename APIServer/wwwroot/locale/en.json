@@ -7,6 +7,7 @@
   "AUDIT_LOGIN_LLTOKEN_1": "Logged in with long-lived token for IP address {0}.",
   "AUDIT_LOGIN_PIN_1": "Logged in with PIN for IP address {0}.",
   "AUDIT_LOGIN_2FA_1": "Logged in with two factor authentication for IP address {0}.",
+  "AUDIT_LOGIN_PASSKEY_1": "Logged in with a passkey for IP address {0}.",
   "AUDIT_LOGOUT": "Logged out on all devices.",
   "AUDIT_PASSKEY_REGISTERED": "Registered a passkey.",
 
@@ -144,6 +145,7 @@
   "ERROR_INVALID_MOVE": "Move is not possible.",
   "ERROR_INVALID_OLD_PWD": "Old password is invalid.",
   "ERROR_INVALID_PARAMETERS": "Invalid parameter.",
+  "ERROR_INVALID_PASSKEY_AUTHENTICATION": "Passkey sign-in failed or expired. Please try again.",
   "ERROR_INVALID_PLAYER_NAME": "Invalid player name.",
   "ERROR_INVALID_PLAYER_NAMES": "Player names are invalid.",
   "ERROR_INVALID_PIN": "PIN is invalid.",
@@ -172,6 +174,7 @@
   "ERROR_NO_PASSWORD_FILE_UPLOADED": "No password file has been uploaded. Use the program 'Password Manager' or the app 'Password Reader MAUI' to manage passwords.",
   "ERROR_NO_REG_REQUEST_FOR_EMAIL": "No registration request is available for email address.",
   "ERROR_NO_USERS_SELECTED": "No users have been selected.",
+  "ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE": "Passkey sign-in is currently unavailable. Please try again later.",
   "ERROR_PWD_FILE_NOT_FOUND": "Password file has not been uploaded.",
   "ERROR_PWD_NOT_STRONG_ENOUGH": "Password is not strong enough.",
   "ERROR_PWD_SAME_AS_OLD": "Password equals the previously used password.",

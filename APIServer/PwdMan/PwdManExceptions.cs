@@ -91,6 +91,22 @@ namespace APIServer.PwdMan
         }
     }
 
+    public class InvalidPasskeyAuthenticationException : APIException
+    {
+        public InvalidPasskeyAuthenticationException() :
+            base("ERROR_INVALID_PASSKEY_AUTHENTICATION", 401)
+        {
+        }
+    }
+
+    public class PasskeyAuthenticationUnavailableException : APIException
+    {
+        public PasskeyAuthenticationUnavailableException() :
+            base("ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE", 503)
+        {
+        }
+    }
+
     public class InvalidPasskeyRegistrationException : APIException
     {
         public InvalidPasskeyRegistrationException() :
