@@ -21,7 +21,7 @@ The registration request must be approved before profile creation. Registration 
 
 ## Passkey registration
 
-Passkey registration and sign-in are available as server APIs for existing accounts. The portal UI is not yet implemented; existing password and 2FA login are unchanged.
+Passkey registration and sign-in are available as server APIs for existing accounts. The portal UI is not yet implemented; existing password and 2FA login are unchanged. See the [passkey flow guide](passkeys.md) for a step-by-step explanation and current limitations.
 
 Configure `PwdMan:Passkeys` with a stable `RelyingPartyId` (a domain, without scheme or port), a `RelyingPartyName`, and an explicit `Origins` array, for example `https://portal.example.com`. Each origin must be HTTPS and use the RP ID or a subdomain of it. For local development only, `http://localhost` with an optional port is also accepted when the RP ID is `localhost`. The origin is the browser page's origin, not necessarily the API server's. Use HTTPS for API requests as well, except for local development. Do not derive these settings from request headers; changing the RP ID later makes existing credentials unusable with the new RP ID. Without valid configuration the registration endpoints return `ERROR_PASSKEY_REGISTRATION_UNAVAILABLE` (503), and sign-in endpoints return `ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE` (503).
 
@@ -38,6 +38,18 @@ The five-minute challenge is stored only in this server process, bound to the ac
 3. On success the response contains the normal login `token`, `username`, `requiresPass2: false`, and, if enabled for the account, a `longLivedToken`. The verified passkey replaces the TOTP step for this login; password login still requires TOTP when enabled.
 
 Challenges expire after five minutes, are consumed once even on failure, and are held in server memory. Restarts invalidate them; multi-instance deployments need sticky routing or shared atomic storage. Each IP can have at most 20 pending challenges, and the server at most 4096; reaching either limit returns `ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE` (503). Invalid assertions and expired or used challenges return `ERROR_INVALID_PASSKEY_AUTHENTICATION` (401). A successful assertion is still subject to the existing disabled-account and IP lockout checks. Failed assertions do not increment the account's password lockout counter because credential IDs are not secrets and doing so would allow account lockout without possessing a passkey. The server updates the credential counter, backup state and last-use time atomically with login bookkeeping and auditing in a serializable transaction. If a concurrent update causes a serialization failure or deadlock, sign-in returns `ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE` (503); the client must start a new ceremony.
+
+## Passkey management
+
+All management endpoints require the fully authenticated login token in the `token` header and operate only on that account's credentials. A missing credential or one belonging to another user returns `ERROR_PASSKEY_NOT_FOUND` (404).
+
+| Method | Path | Request and result |
+| --- | --- | --- |
+| `GET` | `/api/pwdman/user/passkeys` | Returns an array of `{ "id", "name", "createdUtc", "lastUsedUtc", "backupEligible", "backupState" }`; the name and last-used time can be null. The response does not expose credential IDs or public keys. |
+| `PUT` | `/api/pwdman/user/passkeys/{id}` | JSON `{ "name": "My device" }`; the name may be null or empty to clear it and is limited to 100 characters. Returns `true`. |
+| `DELETE` | `/api/pwdman/user/passkeys/{id}` | JSON `{ "password": "..." }`; confirms the account password with the existing IP-based lockout. Returns `true` and records an audit event. |
+
+Removing the last passkey is allowed: existing password and TOTP login remain available. Deletion prevents future sign-in with that credential, but does not remove it from the authenticator, revoke already-issued login or long-lived tokens, or cancel a separate in-progress registration. Use the existing logout operation to revoke sessions when needed. Use HTTPS for requests containing passwords except in local development.
 
 ## Profile and administration
 

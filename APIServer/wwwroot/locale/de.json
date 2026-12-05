@@ -10,6 +10,7 @@
   "AUDIT_LOGIN_PASSKEY_1": "Mit Passkey für IP-Adresse {0} angemeldet.",
   "AUDIT_LOGOUT": "Abgemeldet auf allen Geräten.",
   "AUDIT_PASSKEY_REGISTERED": "Passkey registriert.",
+  "AUDIT_PASSKEY_REMOVED_1": "Passkey {0} entfernt.",
 
   "BUTTON_ACTIVATE_TWO_FACTOR": "Jetzt aktivieren!",
   "BUTTON_ADD_PROFILE_PHOTO": "Profilbild hinzufügen",
@@ -175,6 +176,7 @@
   "ERROR_NO_REG_REQUEST_FOR_EMAIL": "Es liegt keine Registrierungsanfrage für die E-Mail-Adresse vor.",
   "ERROR_NO_USERS_SELECTED": "Es wurden keine Benutzer ausgewählt.",
   "ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE": "Die Anmeldung mit Passkey ist zurzeit nicht verfügbar. Bitte versuche es später erneut.",
+  "ERROR_PASSKEY_NOT_FOUND": "Passkey nicht gefunden.",
   "ERROR_PWD_FILE_NOT_FOUND": "Die Kennwortdatei wurde bisher nicht hochgeladen.",
   "ERROR_PWD_NOT_STRONG_ENOUGH": "Das Kennwort ist nicht stark genug.",
   "ERROR_PWD_SAME_AS_OLD": "Das Kennwort ist identisch mit dem alten Kennwort.",

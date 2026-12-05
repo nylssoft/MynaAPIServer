@@ -60,7 +60,13 @@ namespace APIServer.PwdMan
 
         DbUser GetUserFromToken(string authenticationToken, bool useLongLivedToken = false);
 
-        DbUser VerifyPasskeyRegistrationPassword(string authenticationToken, string password, string ipAddress);
+        DbUser VerifyPasskeyPassword(string authenticationToken, string password, string ipAddress);
+
+        List<PasskeyModel> GetPasskeys(string authenticationToken);
+
+        void RenamePasskey(string authenticationToken, long id, string name);
+
+        void RemovePasskey(string authenticationToken, long id, string password, string ipAddress);
 
         bool HasRole(DbUser user, string roleName);
 

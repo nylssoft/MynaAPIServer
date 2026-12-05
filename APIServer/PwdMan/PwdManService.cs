@@ -685,7 +685,7 @@ namespace APIServer.PwdMan
             return user;
         }
 
-        public DbUser VerifyPasskeyRegistrationPassword(string authenticationToken, string password, string ipAddress)
+        public DbUser VerifyPasskeyPassword(string authenticationToken, string password, string ipAddress)
         {
             var user = GetUserFromToken(authenticationToken);
             var dbContext = GetDbContext();
@@ -705,6 +705,56 @@ namespace APIServer.PwdMan
             loginIpAddress.Failed = 0;
             dbContext.SaveChanges();
             return user;
+        }
+
+        public List<PasskeyModel> GetPasskeys(string authenticationToken)
+        {
+            var user = GetUserFromToken(authenticationToken);
+            return GetDbContext().DbUserPasskeys.AsNoTracking()
+                .Where(p => p.DbUserId == user.Id)
+                .OrderBy(p => p.CreatedUtc).ThenBy(p => p.Id)
+                .Select(p => new PasskeyModel
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    CreatedUtc = p.CreatedUtc,
+                    LastUsedUtc = p.LastUsedUtc,
+                    BackupEligible = p.BackupEligible,
+                    BackupState = p.BackupState
+                }).ToList();
+        }
+
+        public void RenamePasskey(string authenticationToken, long id, string name)
+        {
+            var user = GetUserFromToken(authenticationToken);
+            var dbContext = GetDbContext();
+            var passkey = dbContext.DbUserPasskeys.SingleOrDefault(p => p.Id == id && p.DbUserId == user.Id)
+                ?? throw new PasskeyNotFoundException();
+            passkey.Name = name;
+            SavePasskeyChange(dbContext);
+        }
+
+        public void RemovePasskey(string authenticationToken, long id, string password, string ipAddress)
+        {
+            var user = VerifyPasskeyPassword(authenticationToken, password, ipAddress);
+            var dbContext = GetDbContext();
+            var passkey = dbContext.DbUserPasskeys.SingleOrDefault(p => p.Id == id && p.DbUserId == user.Id)
+                ?? throw new PasskeyNotFoundException();
+            dbContext.DbUserPasskeys.Remove(passkey);
+            Audit(dbContext, user, "AUDIT_PASSKEY_REMOVED_1", id.ToString(CultureInfo.InvariantCulture));
+            SavePasskeyChange(dbContext);
+        }
+
+        private static void SavePasskeyChange(DbMynaContext dbContext)
+        {
+            try
+            {
+                dbContext.SaveChanges();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new PasskeyNotFoundException();
+            }
         }
 
         public bool HasRole(DbUser user, string roleName)

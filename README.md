@@ -91,6 +91,7 @@ Open [the bundled site](http://localhost:5000/) or check [the version endpoint](
 ### API domains
 
 - [Accounts API](docs/accounts-api.md): authentication, registration, profile, and user management.
+- [Passkeys](docs/passkeys.md): registration and sign-in flows, configuration, and current limitations.
 - [Notes API](docs/notes-api.md): encrypted note operations and timestamps.
 - [Diary API](docs/diary-api.md): entries, monthly views, and dates with entries.
 - [Documents and Contacts API](docs/documents-api.md): file and folder operations, sharing, and contacts.

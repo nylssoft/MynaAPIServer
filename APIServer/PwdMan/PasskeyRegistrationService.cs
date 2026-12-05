@@ -42,7 +42,7 @@ namespace APIServer.PwdMan
         public async Task<object> StartAsync(string token, string password, string ipAddress, CancellationToken cancellationToken)
         {
             var fido = fidoFactory.Create(true);
-            var user = pwdManService.VerifyPasskeyRegistrationPassword(token, password, ipAddress);
+            var user = pwdManService.VerifyPasskeyPassword(token, password, ipAddress);
             if (user.PasskeyUserHandle == null)
             {
                 var handle = RandomNumberGenerator.GetBytes(32);

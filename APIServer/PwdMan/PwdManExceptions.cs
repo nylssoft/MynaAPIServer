@@ -107,6 +107,14 @@ namespace APIServer.PwdMan
         }
     }
 
+    public class PasskeyNotFoundException : APIException
+    {
+        public PasskeyNotFoundException() :
+            base("ERROR_PASSKEY_NOT_FOUND", 404)
+        {
+        }
+    }
+
     public class InvalidPasskeyRegistrationException : APIException
     {
         public InvalidPasskeyRegistrationException() :

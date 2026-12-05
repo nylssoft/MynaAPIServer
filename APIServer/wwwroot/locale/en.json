@@ -10,6 +10,7 @@
   "AUDIT_LOGIN_PASSKEY_1": "Logged in with a passkey for IP address {0}.",
   "AUDIT_LOGOUT": "Logged out on all devices.",
   "AUDIT_PASSKEY_REGISTERED": "Registered a passkey.",
+  "AUDIT_PASSKEY_REMOVED_1": "Removed passkey {0}.",
 
   "BUTTON_ACTIVATE_TWO_FACTOR": "Activate now!",
   "BUTTON_ADD_PROFILE_PHOTO": "Add profile picture",
@@ -175,6 +176,7 @@
   "ERROR_NO_REG_REQUEST_FOR_EMAIL": "No registration request is available for email address.",
   "ERROR_NO_USERS_SELECTED": "No users have been selected.",
   "ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE": "Passkey sign-in is currently unavailable. Please try again later.",
+  "ERROR_PASSKEY_NOT_FOUND": "Passkey not found.",
   "ERROR_PWD_FILE_NOT_FOUND": "Password file has not been uploaded.",
   "ERROR_PWD_NOT_STRONG_ENOUGH": "Password is not strong enough.",
   "ERROR_PWD_SAME_AS_OLD": "Password equals the previously used password.",

@@ -168,6 +168,36 @@ namespace APIServer.PwdMan
             return new JsonResult(PwdManService.UnlockUser(GetToken(), username));
         }
 
+        [HttpGet]
+        [Route("api/pwdman/user/passkeys")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult GetPasskeys()
+        {
+            return new JsonResult(PwdManService.GetPasskeys(GetToken()));
+        }
+
+        [HttpPut]
+        [Route("api/pwdman/user/passkeys/{id:long}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult RenamePasskey(long id, [FromBody] RenamePasskeyModel request)
+        {
+            if (id <= 0 || request == null || request.Name?.Length > 100) throw new InvalidParameterException();
+            PwdManService.RenamePasskey(GetToken(), id, request.Name);
+            return new JsonResult(true);
+        }
+
+        [HttpDelete]
+        [Route("api/pwdman/user/passkeys/{id:long}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult RemovePasskey(long id, [FromBody] RemovePasskeyModel request)
+        {
+            if (id <= 0) throw new InvalidParameterException();
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            PwdManService.RemovePasskey(GetToken(), id, request.Password, HttpContext.Connection.RemoteIpAddress.ToString());
+            return new JsonResult(true);
+        }
+
         [HttpPost]
         [Route("api/pwdman/user/passkeys/registration/options")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
