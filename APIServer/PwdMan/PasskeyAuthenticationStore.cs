@@ -31,7 +31,7 @@ namespace APIServer.PwdMan
         private readonly Dictionary<string, PendingAuthentication> pending = new();
         private readonly object sync = new();
 
-        public string Add(string ipAddress, AssertionOptions options)
+        public string Add(string ipAddress, AssertionOptions options, string relyingPartyId, string origin)
         {
             lock (sync)
             {
@@ -45,23 +45,27 @@ namespace APIServer.PwdMan
                     throw new PasskeyAuthenticationUnavailableException();
                 }
                 var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-                pending.Add(id, new PendingAuthentication(ipAddress, options, now.Add(Lifetime)));
+                pending.Add(id, new PendingAuthentication(ipAddress, options, relyingPartyId, origin, now.Add(Lifetime)));
                 return id;
             }
         }
 
-        public AssertionOptions Take(string id)
+        public PendingPasskeyAuthentication Take(string id, string origin)
         {
             lock (sync)
             {
-                if (!pending.Remove(id, out var entry) || entry.ExpiresUtc <= timeProvider.GetUtcNow())
+                if (!pending.Remove(id, out var entry) || entry.ExpiresUtc <= timeProvider.GetUtcNow() ||
+                    !string.Equals(entry.Origin, origin, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidPasskeyAuthenticationException();
                 }
-                return entry.Options;
+                return new PendingPasskeyAuthentication(entry.Options, entry.RelyingPartyId, entry.Origin);
             }
         }
 
-        private sealed record PendingAuthentication(string IpAddress, AssertionOptions Options, DateTimeOffset ExpiresUtc);
+        private sealed record PendingAuthentication(string IpAddress, AssertionOptions Options, string RelyingPartyId,
+            string Origin, DateTimeOffset ExpiresUtc);
     }
+
+    public sealed record PendingPasskeyAuthentication(AssertionOptions Options, string RelyingPartyId, string Origin);
 }

@@ -217,7 +217,8 @@ namespace APIServer.PwdMan
         {
             if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
             if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
-            var result = await service.StartAsync(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(), HttpContext.RequestAborted);
+            var result = await service.StartAsync(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(),
+                HttpContext.Request.Headers.Origin.ToString(), HttpContext.RequestAborted);
             return new JsonResult(result);
         }
 
@@ -230,7 +231,7 @@ namespace APIServer.PwdMan
         {
             if (request == null || string.IsNullOrEmpty(request.RegistrationId) || request.Credential == null) throw new MissingParameterException();
             if (request.RegistrationId.Length != 64 || request.Name?.Length > 100) throw new InvalidParameterException();
-            var id = await service.CompleteAsync(GetToken(), request, HttpContext.RequestAborted);
+            var id = await service.CompleteAsync(GetToken(), request, HttpContext.Request.Headers.Origin.ToString(), HttpContext.RequestAborted);
             return new JsonResult(new { Id = id });
         }
 
@@ -379,7 +380,8 @@ namespace APIServer.PwdMan
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult StartPasskeyAuthentication()
         {
-            return new JsonResult(PwdManService.StartPasskeyAuthentication(HttpContext.Connection.RemoteIpAddress.ToString()));
+            return new JsonResult(PwdManService.StartPasskeyAuthentication(HttpContext.Connection.RemoteIpAddress.ToString(),
+                HttpContext.Request.Headers.Origin.ToString()));
         }
 
         [HttpPost]
@@ -391,7 +393,8 @@ namespace APIServer.PwdMan
             if (authentication == null || string.IsNullOrEmpty(authentication.AuthenticationId) || authentication.Credential == null) throw new MissingParameterException();
             if (authentication.AuthenticationId.Length != 64 || authentication.ClientUUID?.Length > 128 || authentication.ClientName?.Length > 100) throw new InvalidParameterException();
             var ipAddress = HttpContext.Connection.RemoteIpAddress.ToString();
-            return new JsonResult(await PwdManService.AuthenticatePasskeyAsync(authentication, ipAddress, locale, HttpContext.RequestAborted));
+            return new JsonResult(await PwdManService.AuthenticatePasskeyAsync(authentication, ipAddress,
+                HttpContext.Request.Headers.Origin.ToString(), locale, HttpContext.RequestAborted));
         }
 
         [HttpPost]

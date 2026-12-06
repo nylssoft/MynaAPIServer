@@ -31,7 +31,7 @@ namespace APIServer.PwdMan
         private readonly Dictionary<string, PendingRegistration> pending = new();
         private readonly object sync = new();
 
-        public string Add(long userId, string token, CredentialCreateOptions options)
+        public string Add(long userId, string token, CredentialCreateOptions options, string relyingPartyId, string origin)
         {
             lock (sync)
             {
@@ -45,17 +45,18 @@ namespace APIServer.PwdMan
                     throw new PasskeyRegistrationUnavailableException();
                 }
                 var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-                pending.Add(id, new PendingRegistration(userId, HashToken(token), options, now.Add(Lifetime)));
+                pending.Add(id, new PendingRegistration(userId, HashToken(token), options, relyingPartyId, origin, now.Add(Lifetime)));
                 return id;
             }
         }
 
-        public CredentialCreateOptions Take(string id, long userId, string token)
+        public PendingPasskeyRegistration Take(string id, long userId, string token, string origin)
         {
             lock (sync)
             {
                 if (!pending.TryGetValue(id, out var entry) || entry.UserId != userId ||
-                    !CryptographicOperations.FixedTimeEquals(entry.TokenHash, HashToken(token)))
+                    !CryptographicOperations.FixedTimeEquals(entry.TokenHash, HashToken(token)) ||
+                    !string.Equals(entry.Origin, origin, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidPasskeyRegistrationException();
                 }
@@ -64,12 +65,15 @@ namespace APIServer.PwdMan
                 {
                     throw new InvalidPasskeyRegistrationException();
                 }
-                return entry.Options;
+                return new PendingPasskeyRegistration(entry.Options, entry.RelyingPartyId, entry.Origin);
             }
         }
 
         private static byte[] HashToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 
-        private sealed record PendingRegistration(long UserId, byte[] TokenHash, CredentialCreateOptions Options, DateTimeOffset ExpiresUtc);
+        private sealed record PendingRegistration(long UserId, byte[] TokenHash, CredentialCreateOptions Options,
+            string RelyingPartyId, string Origin, DateTimeOffset ExpiresUtc);
     }
+
+    public sealed record PendingPasskeyRegistration(CredentialCreateOptions Options, string RelyingPartyId, string Origin);
 }

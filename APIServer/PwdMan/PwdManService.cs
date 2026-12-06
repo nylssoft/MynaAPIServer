@@ -719,6 +719,7 @@ namespace APIServer.PwdMan
         public List<PasskeyModel> GetPasskeys(string authenticationToken)
         {
             var user = GetUserFromToken(authenticationToken);
+            var legacyRelyingPartyId = passkeyFidoFactory.GetLegacyRelyingPartyId();
             return GetDbContext().DbUserPasskeys.AsNoTracking()
                 .Where(p => p.DbUserId == user.Id)
                 .OrderBy(p => p.CreatedUtc).ThenBy(p => p.Id)
@@ -726,6 +727,7 @@ namespace APIServer.PwdMan
                 {
                     Id = p.Id,
                     Name = p.Name,
+                    RelyingPartyId = p.RelyingPartyId ?? legacyRelyingPartyId,
                     CreatedUtc = p.CreatedUtc,
                     LastUsedUtc = p.LastUsedUtc,
                     BackupEligible = p.BackupEligible,
@@ -1237,23 +1239,27 @@ namespace APIServer.PwdMan
 
         // --- authentication
 
-        public object StartPasskeyAuthentication(string ipAddress)
+        public object StartPasskeyAuthentication(string ipAddress, string origin)
         {
-            var fido = passkeyFidoFactory.Create(false);
-            var options = fido.GetAssertionOptions(new GetAssertionOptionsParams
+            var party = passkeyFidoFactory.Create(origin, false);
+            var options = party.Fido.GetAssertionOptions(new GetAssertionOptionsParams
             {
                 AllowedCredentials = [],
                 UserVerification = UserVerificationRequirement.Required
             });
-            var authenticationId = passkeyAuthenticationStore.Add(ipAddress, options);
+            var authenticationId = passkeyAuthenticationStore.Add(ipAddress, options, party.RelyingPartyId, party.Origin);
             using var json = JsonDocument.Parse(options.ToJson());
             return new { AuthenticationId = authenticationId, PublicKey = json.RootElement.Clone() };
         }
 
-        public async Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string locale, CancellationToken cancellationToken)
+        public async Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string origin, string locale, CancellationToken cancellationToken)
         {
-            var fido = passkeyFidoFactory.Create(false);
-            var options = passkeyAuthenticationStore.Take(authentication.AuthenticationId);
+            var party = passkeyFidoFactory.Create(origin, false);
+            var challenge = passkeyAuthenticationStore.Take(authentication.AuthenticationId, party.Origin);
+            if (!string.Equals(challenge.RelyingPartyId, party.RelyingPartyId, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidPasskeyAuthenticationException();
+            }
             var assertion = authentication.Credential;
             if (assertion?.RawId == null || assertion.RawId.Length == 0 || assertion.RawId.Length > 1023 ||
                 assertion.Response?.UserHandle == null || assertion.Response.UserHandle.Length is 0 or > 64)
@@ -1263,7 +1269,8 @@ namespace APIServer.PwdMan
 
             try
             {
-                return await VerifyPasskeyAndSignInAsync(authentication, assertion, options, fido, ipAddress, locale, cancellationToken);
+                return await VerifyPasskeyAndSignInAsync(authentication, assertion, challenge.Options, party.Fido,
+                    challenge.RelyingPartyId, ipAddress, locale, cancellationToken);
             }
             catch (DbUpdateConcurrencyException ex)
             {
@@ -1289,14 +1296,15 @@ namespace APIServer.PwdMan
             }
         }
 
-        private async Task<AuthenticationResponseModel> VerifyPasskeyAndSignInAsync(PasskeyAuthenticationModel authentication, AuthenticatorAssertionRawResponse assertion, AssertionOptions options, Fido2 fido, string ipAddress, string locale, CancellationToken cancellationToken)
+        private async Task<AuthenticationResponseModel> VerifyPasskeyAndSignInAsync(PasskeyAuthenticationModel authentication, AuthenticatorAssertionRawResponse assertion, AssertionOptions options, Fido2 fido, string relyingPartyId, string ipAddress, string locale, CancellationToken cancellationToken)
         {
             var dbContext = GetDbContext();
             // Reject a concurrent credential or account update instead of signing in from stale state.
             await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             var passkey = await dbContext.DbUserPasskeys
                 .SingleOrDefaultAsync(p => p.CredentialId == assertion.RawId, cancellationToken);
-            if (passkey == null) throw new InvalidPasskeyAuthenticationException();
+            if (passkey == null || !string.Equals(passkey.RelyingPartyId ?? passkeyFidoFactory.GetLegacyRelyingPartyId(),
+                relyingPartyId, StringComparison.OrdinalIgnoreCase)) throw new InvalidPasskeyAuthenticationException();
             var user = await dbContext.DbUsers.SingleOrDefaultAsync(u => u.Id == passkey.DbUserId, cancellationToken);
             if (user == null || user.PasskeyUserHandle == null || passkey.SignCount < 0 || passkey.SignCount > uint.MaxValue)
             {
