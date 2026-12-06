@@ -110,9 +110,9 @@ namespace APIServer.PwdMan
 
         Task<AuthenticationResponseModel> AuthenticateAsync(AuthenticationModel authentication, string ipAddress, string locale);
 
-        object StartPasskeyAuthentication(string ipAddress);
+        object StartPasskeyAuthentication(string ipAddress, string origin);
 
-        Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string locale, CancellationToken cancellationToken);
+        Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string origin, string locale, CancellationToken cancellationToken);
 
         AuthenticationResponseModel AuthenticateTOTP(string token, string totp, string ipAddress);
 

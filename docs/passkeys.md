@@ -18,7 +18,7 @@ The authenticator asks the user to verify their identity, for example with a dev
 
 ## Before using the APIs
 
-- Configure `PwdMan:Passkeys` with a stable relying-party ID, display name, and allowed browser origins. The relying-party ID is the portal's domain; it is not an API URL. All configured origins must use that domain or a subdomain of it. See the [configuration details](accounts-api.md#passkey-registration).
+- Configure `PwdMan:Passkeys:RelyingParties` for each portal RP ID with its display name and exact browser origins. The relying-party ID is the portal domain, not the API URL. Different registrable domains require different RP IDs and separately registered passkeys; the server selects the RP by the browser Origin and binds it to the ceremony. See the [configuration details](accounts-api.md#passkey-registration).
 - Use HTTPS for the portal and API, except for local development on `localhost`. The origin is the address of the page running in the browser, which can differ from the API address.
 - The user must have an existing account. Registration requires a normal login, including TOTP if the account requires it, and confirmation of the account password.
 - A client needs WebAuthn support and must convert binary values between browser byte arrays and base64url JSON. Modern browsers may offer `PublicKeyCredential.parseCreationOptionsFromJSON`, `PublicKeyCredential.parseRequestOptionsFromJSON`, and credential `toJSON()` helpers; clients targeting older browsers need equivalent conversion.

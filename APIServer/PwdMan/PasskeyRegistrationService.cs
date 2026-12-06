@@ -39,9 +39,9 @@ namespace APIServer.PwdMan
         TimeProvider timeProvider,
         ILogger<PasskeyRegistrationService> logger)
     {
-        public async Task<object> StartAsync(string token, string password, string ipAddress, CancellationToken cancellationToken)
+        public async Task<object> StartAsync(string token, string password, string ipAddress, string origin, CancellationToken cancellationToken)
         {
-            var fido = fidoFactory.Create(true);
+            var party = fidoFactory.Create(origin, true);
             var user = pwdManService.VerifyPasskeyPassword(token, password, ipAddress);
             if (user.PasskeyUserHandle == null)
             {
@@ -52,7 +52,7 @@ namespace APIServer.PwdMan
             }
             var existing = await db.DbUserPasskeys.Where(p => p.DbUserId == user.Id)
                 .Select(p => p.CredentialId).ToListAsync(cancellationToken);
-            var options = fido.RequestNewCredential(new RequestNewCredentialParams
+            var options = party.Fido.RequestNewCredential(new RequestNewCredentialParams
             {
                 User = new Fido2User { Id = user.PasskeyUserHandle, Name = user.LoginName, DisplayName = user.Name },
                 ExcludeCredentials = existing.Select(id => new PublicKeyCredentialDescriptor(id)).ToList(),
@@ -63,27 +63,28 @@ namespace APIServer.PwdMan
                 },
                 AttestationPreference = AttestationConveyancePreference.None
             });
-            var registrationId = store.Add(user.Id, token, options);
+            var registrationId = store.Add(user.Id, token, options, party.RelyingPartyId, party.Origin);
             using var json = JsonDocument.Parse(options.ToJson());
             return new { RegistrationId = registrationId, PublicKey = json.RootElement.Clone() };
         }
 
-        public async Task<long> CompleteAsync(string token, CompletePasskeyRegistrationModel request, CancellationToken cancellationToken)
+        public async Task<long> CompleteAsync(string token, CompletePasskeyRegistrationModel request, string origin, CancellationToken cancellationToken)
         {
-            var fido = fidoFactory.Create(true);
             var user = pwdManService.GetUserFromToken(token);
-            var options = store.Take(request.RegistrationId, user.Id, token);
-            if (!user.PasskeyUserHandle.AsSpan().SequenceEqual(options.User.Id))
+            var party = fidoFactory.Create(origin, true);
+            var challenge = store.Take(request.RegistrationId, user.Id, token, party.Origin);
+            if (!string.Equals(challenge.RelyingPartyId, party.RelyingPartyId, StringComparison.OrdinalIgnoreCase) ||
+                !user.PasskeyUserHandle.AsSpan().SequenceEqual(challenge.Options.User.Id))
             {
                 throw new InvalidPasskeyRegistrationException();
             }
             RegisteredPublicKeyCredential credential;
             try
             {
-                credential = await fido.MakeNewCredentialAsync(new MakeNewCredentialParams
+                credential = await party.Fido.MakeNewCredentialAsync(new MakeNewCredentialParams
                 {
                     AttestationResponse = request.Credential,
-                    OriginalOptions = options,
+                    OriginalOptions = challenge.Options,
                     IsCredentialIdUniqueToUserCallback = async (args, ct) =>
                         !await db.DbUserPasskeys.AnyAsync(p => p.CredentialId == args.CredentialId, ct)
                 }, cancellationToken);
@@ -98,6 +99,7 @@ namespace APIServer.PwdMan
                 DbUserId = user.Id,
                 CredentialId = credential.Id,
                 PublicKey = credential.PublicKey,
+                RelyingPartyId = party.RelyingPartyId,
                 SignCount = credential.SignCount,
                 BackupEligible = credential.IsBackupEligible,
                 BackupState = credential.IsBackedUp,

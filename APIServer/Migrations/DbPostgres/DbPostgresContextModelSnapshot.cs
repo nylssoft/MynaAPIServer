@@ -668,6 +668,9 @@ namespace APIServer.Migrations.DbPostgres
                         .IsRequired()
                         .HasColumnType("bytea");
 
+                    b.Property<string>("RelyingPartyId")
+                        .HasColumnType("text");
+
                     b.Property<long>("SignCount")
                         .HasColumnType("bigint");
 

@@ -36,6 +36,8 @@ namespace APIServer.Database
         [Required]
         public byte[] PublicKey { get; set; }
 
+        public string RelyingPartyId { get; set; }
+
         public long SignCount { get; set; }
 
         public bool BackupEligible { get; set; }

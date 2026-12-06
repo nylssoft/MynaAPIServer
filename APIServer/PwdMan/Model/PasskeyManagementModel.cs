@@ -25,6 +25,8 @@ namespace APIServer.PwdMan.Model
 
         public string Name { get; set; }
 
+        public string? RelyingPartyId { get; set; }
+
         public DateTime CreatedUtc { get; set; }
 
         public DateTime? LastUsedUtc { get; set; }
