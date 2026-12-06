@@ -323,6 +323,13 @@ namespace APIServer.PwdMan
             return new JsonResult(PwdManService.UpdateUserLoginEnabled(GetToken(), id, loginEnabled));
         }
 
+        [HttpPost]
+        [Route("api/pwdman/user/{id:long}/reset-2fa")]
+        public async Task<IActionResult> ResetUserTwoFactor(long id, [FromQuery] string locale)
+        {
+            return new JsonResult(await PwdManService.ResetUserTwoFactorAsync(GetToken(), id, locale, HttpContext.RequestAborted));
+        }
+
         [HttpGet]
         [Route("api/pwdman/locale/url/{locale}")]
         public IActionResult GetLocaleUrl(string locale)

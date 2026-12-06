@@ -1,0 +1,4 @@
+{
+  "Subject": "Two-factor authentication reset",
+  "PlainText": "Hello {{Name}},\n\nAn administrator reset your two-factor authentication and revoked your account sessions. Your password and passkeys have not been changed. Sign in and set up two-factor authentication again.\n\nIf you did not request this, contact an administrator immediately.\n\nThis is an automatically generated message."
+}

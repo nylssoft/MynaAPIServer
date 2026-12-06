@@ -9,6 +9,7 @@
   "AUDIT_LOGIN_2FA_1": "Angemeldet mit Zwei-Faktor-Authentisierung für IP-Adresse {0}.",
   "AUDIT_LOGIN_PASSKEY_1": "Mit Passkey für IP-Adresse {0} angemeldet.",
   "AUDIT_ACCOUNT_SECURED": "Konto gesichert, alle Passkeys entfernt und Sitzungen widerrufen.",
+  "AUDIT_ADMIN_RESET_2FA_1": "Zwei-Faktor-Authentifizierung durch Administrator-ID {0} zurückgesetzt; Sitzungen widerrufen.",
   "AUDIT_LOGOUT": "Abgemeldet auf allen Geräten.",
   "AUDIT_PASSKEY_REGISTERED": "Passkey registriert.",
   "AUDIT_PASSKEY_REMOVED_1": "Passkey {0} entfernt.",

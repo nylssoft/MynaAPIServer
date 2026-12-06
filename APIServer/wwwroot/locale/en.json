@@ -9,6 +9,7 @@
   "AUDIT_LOGIN_2FA_1": "Logged in with two factor authentication for IP address {0}.",
   "AUDIT_LOGIN_PASSKEY_1": "Logged in with a passkey for IP address {0}.",
   "AUDIT_ACCOUNT_SECURED": "Secured account, removed all passkeys and revoked sessions.",
+  "AUDIT_ADMIN_RESET_2FA_1": "Two-factor authentication reset by administrator ID {0}; sessions revoked.",
   "AUDIT_LOGOUT": "Logged out on all devices.",
   "AUDIT_PASSKEY_REGISTERED": "Registered a passkey.",
   "AUDIT_PASSKEY_REMOVED_1": "Removed passkey {0}.",

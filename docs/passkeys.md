@@ -2,11 +2,13 @@
 
 This guide describes how the server's passkey flows work and what a client must do to use them. For the exact request fields and errors, see the [Accounts API](accounts-api.md#passkey-registration).
 
-## Current status
+## Using passkeys in the portal
 
-The server has APIs for registering a passkey on an existing account and signing in with it. Password sign-in remains available. The portal client does not yet offer passkey registration or sign-in, and the flows have not yet been tested end to end with a real browser and authenticator.
+The portal supports passkey registration, sign-in and management for existing accounts. Open **Account settings > Manage passkeys** to register, list, rename or remove passkeys. Select **Sign in with a passkey** on the login page to sign in without a username. Password sign-in remains available.
 
-The server also provides APIs to list, rename, and remove an account's passkeys, and to secure an account by revoking sessions and removing all passkeys. The portal does not yet expose them. A recovery policy for users unable to sign in remains necessary.
+For suspected compromise, **Account settings > Secure account** removes all server-side passkeys and revokes all sessions. The portal requires password confirmation and explains the consequences before proceeding.
+
+A passkey does not contain the data-protection key. On a new device, enter the existing key separately to access protected data. The [portal README](https://github.com/nylssoft/TsMynaPortal#what-you-can-do) describes the user-facing steps.
 
 ## How a passkey works
 
@@ -71,7 +73,6 @@ For a suspected compromise, the [account security API](accounts-api.md#secure-an
 
 ## Operational considerations
 
-- Registration and sign-in challenges expire after five minutes and are kept in the server process. Restarting it invalidates pending attempts. Multiple server instances require sticky routing or shared atomic challenge storage; shared storage is not implemented.
+- Registration and sign-in challenges expire after five minutes and are kept in the server process. Restarting it invalidates pending attempts.
 - A failed sign-in, including a database concurrency conflict, needs a fresh challenge and a new ceremony. The sign-in options endpoint limits pending challenges to 20 per IP and 4096 per server process.
-- Changing the relying-party ID makes existing passkeys unusable with the new ID. Unrelated domains cannot share the current single relying-party configuration; localhost and production use separate passkeys.
-- Users still need an appropriate recovery method if they lose access to their authenticator, particularly if they cannot complete the configured TOTP step. Password reset preserves passkeys and TOTP while revoking sessions.
+- Changing the relying-party ID makes existing passkeys unusable with the new ID. Localhost and production use separate passkeys.

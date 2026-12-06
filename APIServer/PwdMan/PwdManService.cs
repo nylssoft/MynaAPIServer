@@ -1149,6 +1149,38 @@ namespace APIServer.PwdMan
             return false;
         }
 
+        public async Task<bool> ResetUserTwoFactorAsync(string authenticationToken, long userId, string locale, CancellationToken cancellationToken)
+        {
+            var administrator = GetUserFromToken(authenticationToken);
+            if (!HasRole(administrator, "usermanager")) throw new AccessDeniedPermissionException();
+            if (administrator.Id == userId) throw new SelfResetTwoFactorException();
+            var dbContext = GetDbContext();
+            var user = await dbContext.DbUsers.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+                ?? throw new InvalidUsernameException();
+            if (!user.Requires2FA && string.IsNullOrEmpty(user.TOTPKey)) return false;
+            var opt = GetOptions();
+            var template = GetEmailTemplateConfig("TemplateIdAdminTwoFactorReset", opt, GetValidLocale(locale, dbContext, user.Email));
+            user.Requires2FA = false;
+            user.TOTPKey = "";
+            user.SessionVersion = checked(user.SessionVersion + 1);
+            Audit(dbContext, user, "AUDIT_ADMIN_RESET_2FA_1", administrator.Id.ToString(CultureInfo.InvariantCulture));
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                logger.LogWarning("Administrator two-factor reset conflicted with another account change: {Error}", ex.Message);
+                throw new AccountSecurityConflictException();
+            }
+            if (template != null)
+            {
+                var text = template.PlainText.Replace("{{Name}}", user.Name);
+                await SendEmail(template.Subject, user.Email, text, opt);
+            }
+            return true;
+        }
+
         public long GetUsedStorage(string authenticationToken, long userId)
         {
             logger.LogDebug("Get used storage for user ID {userId}...", userId);

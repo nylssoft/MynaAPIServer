@@ -1,0 +1,4 @@
+{
+  "Subject": "Zwei-Faktor-Authentifizierung zurückgesetzt",
+  "PlainText": "Hallo {{Name}},\n\nein Administrator hat deine Zwei-Faktor-Authentifizierung zurückgesetzt und deine Kontositzungen widerrufen. Dein Passwort und deine Passkeys wurden nicht geändert. Melde dich an und richte die Zwei-Faktor-Authentifizierung erneut ein.\n\nFalls du dies nicht veranlasst hast, kontaktiere umgehend einen Administrator.\n\nDies ist eine automatisch generierte Nachricht."
+}

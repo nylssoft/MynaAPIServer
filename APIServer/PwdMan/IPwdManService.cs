@@ -80,6 +80,8 @@ namespace APIServer.PwdMan
 
         bool UnlockUser(string authenticationToken, string username);
 
+        Task<bool> ResetUserTwoFactorAsync(string authenticationToken, long userId, string locale, CancellationToken cancellationToken);
+
         User2FAKeyModel GenerateUser2FAKey(string authenticationToken, bool forceNew);
 
         bool EnableUser2FA(string authenticationToken, string totp);

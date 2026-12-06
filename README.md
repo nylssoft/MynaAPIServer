@@ -12,13 +12,13 @@ The server runs on Windows, macOS, and Linux using ASP.NET Core on .NET 10, Kest
 | **Documents** | File and folder management, private storage, and family or public sharing. Shared files can also supply content for Markdown pages. |
 | **Appointments** | Polls with proposed dates and voting links so participants can indicate when they are available. |
 | **Weather** | Authenticated city search, current conditions, 24 hourly forecasts, and seven daily forecasts from Open-Meteo. |
-| **Accounts** | Registration requests and approvals, role management, storage quotas, profile photos, password changes and resets, two-factor authentication, long-lived sign-in tokens, and optional email notifications. |
+| **Accounts** | Registration requests and approvals, role management, storage quotas, profile photos, password and passkey sign-in, passkey management, session revocation, two-factor authentication, and optional email notifications. |
 | **Pages and photos** | Localized Markdown pages and slideshows with separate public and family content. |
 | **Games** | [Skat](https://www.stockfleth.eu/skat), [Backgammon](https://www.stockfleth.eu/backgammon), [Chess](https://www.stockfleth.eu/chess), and single-player [Arkanoid](https://www.stockfleth.eu/arkanoid) and [Tetris](https://www.stockfleth.eu/tetris) clones. |
 
 ### Data protection and sharing
 
-The browser encrypts protected content before sending it to the server and decrypts it using the user's data-protection key. The browser generates a random key during registration; the server does not hold that key and cannot recover protected content if it is lost. Keep a separate copy in a safe place, and do not use your sign-in password as the data-protection key. The authenticated notes list includes each note's last-modified UTC timestamp as metadata, alongside its encrypted title.
+The browser encrypts protected content before sending it to the server and decrypts it using the user's data-protection key. For a new account without protected data, the user can explicitly generate and save a key in the portal. The server does not hold that key and cannot recover protected content if it is lost. Keep a separate copy in a safe place, and do not use your sign-in password as the data-protection key. The authenticated notes list includes each note's last-modified UTC timestamp as metadata, alongside its encrypted title.
 
 Encryption does not apply to everything the server stores. Files uploaded directly to shared folders are unencrypted. Public files can be downloaded without signing in; family files require the `family` role. Users with the `usermanager` role manage accounts and can configure sharing for folders they own. Changing a folder's visibility does not retroactively change its existing files or subfolders.
 

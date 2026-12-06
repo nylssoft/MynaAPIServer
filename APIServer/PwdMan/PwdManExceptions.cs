@@ -75,6 +75,14 @@ namespace APIServer.PwdMan
         }
     }
 
+    public class SelfResetTwoFactorException : APIException
+    {
+        public SelfResetTwoFactorException() :
+            base("ERROR_SELF_RESET_2FA", 400)
+        {
+        }
+    }
+
     public class Requires2FAException : APIException
     {
         public Requires2FAException() :

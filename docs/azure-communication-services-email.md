@@ -24,6 +24,8 @@ Set these values in the existing `PwdMan:EmailServiceConfig` section of `APIServ
 
 The configured template IDs cover registration requests, registration outcomes, password reset, security warnings, and account-securing notifications. `TemplateIdAccountSecured` is optional; its English and German examples in `APIServer/sampledata` use `{{Name}}` and `{{IPAddress}}`. To enable it, add the template entry from `appsettings-template.json` and copy or create the files at its configured `data/email` paths, as with the other email templates. The `data` directory is not tracked in the repository. When a sender is configured, missing configured template files cause the account-securing request to fail, so provision them before enabling the entry. Template text may substitute workflow-specific values such as the user's name or registration/reset code. `SenderAddress` must be configured for a template to be loaded. Registration-request notifications are sent to `AdminRecipientAddress`.
 
+To notify users about administrator TOTP resets, copy `sampledata/admintwofactorreset-en.json` and `sampledata/admintwofactorreset-de.json` to the `data/email` paths configured by `TemplateIdAdminTwoFactorReset` in `appsettings-template.json`. The template uses `{{Name}}`. Provision both files before enabling the entry; if notification is not desired, omit the entry. The reset is saved before email delivery is attempted; a delivery failure cannot undo it.
+
 ## Verification and troubleshooting
 
 - Check API startup/configuration and application logs, then trigger a test flow that sends the specific configured template.
