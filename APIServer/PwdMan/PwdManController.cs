@@ -168,6 +168,72 @@ namespace APIServer.PwdMan
             return new JsonResult(PwdManService.UnlockUser(GetToken(), username));
         }
 
+        [HttpGet]
+        [Route("api/pwdman/user/passkeys")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult GetPasskeys()
+        {
+            return new JsonResult(PwdManService.GetPasskeys(GetToken()));
+        }
+
+        [HttpPut]
+        [Route("api/pwdman/user/passkeys/{id:long}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult RenamePasskey(long id, [FromBody] RenamePasskeyModel request)
+        {
+            if (id <= 0 || request == null || request.Name?.Length > 100) throw new InvalidParameterException();
+            PwdManService.RenamePasskey(GetToken(), id, request.Name);
+            return new JsonResult(true);
+        }
+
+        [HttpDelete]
+        [Route("api/pwdman/user/passkeys/{id:long}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult RemovePasskey(long id, [FromBody] RemovePasskeyModel request)
+        {
+            if (id <= 0) throw new InvalidParameterException();
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            PwdManService.RemovePasskey(GetToken(), id, request.Password, HttpContext.Connection.RemoteIpAddress.ToString());
+            return new JsonResult(true);
+        }
+
+        [HttpPost]
+        [Route("api/pwdman/user/secure")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> SecureAccount([FromBody] SecureAccountModel request, [FromQuery] string locale)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            await PwdManService.SecureAccountAsync(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(), locale, HttpContext.RequestAborted);
+            return new JsonResult(true);
+        }
+
+        [HttpPost]
+        [Route("api/pwdman/user/passkeys/registration/options")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> StartPasskeyRegistrationAsync(
+            [FromBody] StartPasskeyRegistrationModel request, [FromServices] PasskeyRegistrationService service)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            var result = await service.StartAsync(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(), HttpContext.RequestAborted);
+            return new JsonResult(result);
+        }
+
+        [HttpPost]
+        [Route("api/pwdman/user/passkeys/registration")]
+        [RequestSizeLimit(131072)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> CompletePasskeyRegistrationAsync(
+            [FromBody] CompletePasskeyRegistrationModel request, [FromServices] PasskeyRegistrationService service)
+        {
+            if (request == null || string.IsNullOrEmpty(request.RegistrationId) || request.Credential == null) throw new MissingParameterException();
+            if (request.RegistrationId.Length != 64 || request.Name?.Length > 100) throw new InvalidParameterException();
+            var id = await service.CompleteAsync(GetToken(), request, HttpContext.RequestAborted);
+            return new JsonResult(new { Id = id });
+        }
+
         [HttpPut]
         [Route("api/pwdman/user/2fa")]
         public IActionResult GenerateUser2FAKey([FromBody] bool forceNew)
@@ -257,6 +323,13 @@ namespace APIServer.PwdMan
             return new JsonResult(PwdManService.UpdateUserLoginEnabled(GetToken(), id, loginEnabled));
         }
 
+        [HttpPost]
+        [Route("api/pwdman/user/{id:long}/reset-2fa")]
+        public async Task<IActionResult> ResetUserTwoFactor(long id, [FromQuery] string locale)
+        {
+            return new JsonResult(await PwdManService.ResetUserTwoFactorAsync(GetToken(), id, locale, HttpContext.RequestAborted));
+        }
+
         [HttpGet]
         [Route("api/pwdman/locale/url/{locale}")]
         public IActionResult GetLocaleUrl(string locale)
@@ -298,6 +371,27 @@ namespace APIServer.PwdMan
         public IActionResult GetUsers()
         {
             return new JsonResult(PwdManService.GetUsers(GetToken()));
+        }
+
+        [HttpPost]
+        [Route("api/pwdman/auth/passkey/options")]
+        [Consumes("application/json")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult StartPasskeyAuthentication()
+        {
+            return new JsonResult(PwdManService.StartPasskeyAuthentication(HttpContext.Connection.RemoteIpAddress.ToString()));
+        }
+
+        [HttpPost]
+        [Route("api/pwdman/auth/passkey")]
+        [RequestSizeLimit(131072)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> LoginWithPasskey([FromBody] PasskeyAuthenticationModel authentication, [FromQuery] string locale)
+        {
+            if (authentication == null || string.IsNullOrEmpty(authentication.AuthenticationId) || authentication.Credential == null) throw new MissingParameterException();
+            if (authentication.AuthenticationId.Length != 64 || authentication.ClientUUID?.Length > 128 || authentication.ClientName?.Length > 100) throw new InvalidParameterException();
+            var ipAddress = HttpContext.Connection.RemoteIpAddress.ToString();
+            return new JsonResult(await PwdManService.AuthenticatePasskeyAsync(authentication, ipAddress, locale, HttpContext.RequestAborted));
         }
 
         [HttpPost]

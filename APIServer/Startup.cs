@@ -69,6 +69,8 @@ namespace APIServer
             // scoped
             services.AddDbContext<DbPostgresContext>(builder => builder.UseNpgsql(postgresConnection));
             services.AddScoped<IPwdManService, PwdManService>();
+            services.AddScoped<PasskeyRegistrationService>();
+            services.AddScoped<PasskeyFidoFactory>();
             services.AddScoped<IHighScoreService, HighScoreService>();
             services.AddScoped<IDiaryService, DiaryService>();
             services.AddScoped<INotesService, NotesService>();
@@ -79,6 +81,8 @@ namespace APIServer
                 .RemoveAllLoggers();
             // singletons
             services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<PasskeyRegistrationStore>();
+            services.AddSingleton<PasskeyAuthenticationStore>();
             services.AddSingleton<WeatherCache>();
             services.AddSingleton<WeatherRateLimiter>();
             services.AddSingleton<ISkatService, SkatService>();

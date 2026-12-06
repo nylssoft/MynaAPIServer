@@ -19,6 +19,48 @@ Account endpoints are under `/api/pwdman`. Authenticated requests send the login
 
 The registration request must be approved before profile creation. Registration and reset requests may require a Friendly Captcha response; see the [Friendly Captcha guide](friendly-captcha.md). The login response supplies the token used by authenticated endpoints. If 2FA is enabled, complete the second-factor step before using account APIs.
 
+A successful password reset revokes existing login and long-lived tokens, including pending TOTP login tokens, while preserving passkeys and TOTP settings. Log in again using the new password and TOTP if configured, or use an existing passkey. A concurrent account security change can return `ERROR_ACCOUNT_SECURITY_CONFLICT` (409); retry the operation.
+
+The session-version database migration must be applied before using these revocation features. Previously issued tokens remain valid until they expire or the account's sessions are revoked.
+
+## Passkey registration
+
+The portal supports registration, sign-in and management of passkeys for existing accounts, as well as securing an account. Password sign-in remains available. See the [passkey flow guide](passkeys.md) for portal usage and the API workflows.
+
+Configure `PwdMan:Passkeys` with a stable `RelyingPartyId` (a domain, without scheme or port), a `RelyingPartyName`, and an explicit `Origins` array, for example `https://portal.example.com`. Each origin must be HTTPS and use the RP ID or a subdomain of it. For local development only, `http://localhost` with an optional port is also accepted when the RP ID is `localhost`. The origin is the browser page's origin, not necessarily the API server's. Use HTTPS for API requests as well, except for local development. Do not derive these settings from request headers; changing the RP ID later makes existing credentials unusable with the new RP ID. Without valid configuration the registration endpoints return `ERROR_PASSKEY_REGISTRATION_UNAVAILABLE` (503), and sign-in endpoints return `ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE` (503).
+
+1. Sign in normally, including 2FA if enabled. Send `POST /api/pwdman/user/passkeys/registration/options` with the login token in the `token` header and JSON `{ "password": "..." }`. The password is verified again and failed attempts use the existing IP-based lockout. The response has `registrationId` and `publicKey` fields.
+2. Convert the base64url-encoded binary members of `publicKey` to byte arrays (or use `PublicKeyCredential.parseCreationOptionsFromJSON` in a supporting browser), and pass the result to `navigator.credentials.create({ publicKey })`. User verification and a discoverable credential are required.
+3. Send `POST /api/pwdman/user/passkeys/registration` with the **same** login token and JSON `{ "registrationId": "...", "name": "Optional label", "credential": { ... } }`. The credential must use WebAuthn JSON form: `id`, `rawId`, `type`, `response.attestationObject`, `response.clientDataJSON`, `response.transports` and `clientExtensionResults`, with binary values base64url-encoded. The label is optional and limited to 100 characters. Success returns `{ "id": 123 }` with the new database row ID.
+
+The five-minute challenge is stored in the server process, bound to the account and login token, and consumed once even if verification fails. Restarts invalidate pending registrations. A failed or expired ceremony must start again. Invalid ceremonies return `ERROR_INVALID_PASSKEY_REGISTRATION` (400). Only the credential public key is stored; the authenticator retains the private key.
+
+## Passkey sign-in
+
+1. Send `POST /api/pwdman/auth/passkey/options` without a login token, with the `Content-Type: application/json` header. The response has `authenticationId` and `publicKey` fields. Convert binary fields from base64url (or use `PublicKeyCredential.parseRequestOptionsFromJSON` where available), then call `navigator.credentials.get({ publicKey })`. The server requests a discoverable credential and requires user verification.
+2. Send `POST /api/pwdman/auth/passkey?locale={locale}` with JSON `{ "authenticationId": "...", "credential": { ... }, "clientUUID": "...", "clientName": "..." }`. Client fields are optional; UUID is limited to 128 characters and name to 100. The credential uses WebAuthn JSON form: `id`, `rawId`, `type`, `response.authenticatorData`, `response.clientDataJSON`, `response.signature`, `response.userHandle`, and `clientExtensionResults`, with binary values base64url-encoded. A nonempty user handle is required for discoverable sign-in.
+3. On success the response contains the normal login `token`, `username`, `requiresPass2: false`, and, if enabled for the account, a `longLivedToken`. The verified passkey replaces the TOTP step for this login; password login still requires TOTP when enabled.
+
+Challenges expire after five minutes, are consumed once even on failure, and are held in server memory. Restarts invalidate them. Each IP can have at most 20 pending challenges, and the server at most 4096; reaching either limit returns `ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE` (503). Invalid assertions and expired or used challenges return `ERROR_INVALID_PASSKEY_AUTHENTICATION` (401). A successful assertion is still subject to the existing disabled-account and IP lockout checks. Failed assertions do not increment the account's password lockout counter because credential IDs are not secrets and doing so would allow account lockout without possessing a passkey. The server updates the credential counter, backup state and last-use time atomically with login bookkeeping and auditing in a serializable transaction. If a concurrent update causes a serialization failure or deadlock, sign-in returns `ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE` (503); the client must start a new ceremony.
+
+## Passkey management
+
+All management endpoints require the fully authenticated login token in the `token` header and operate only on that account's credentials. A missing credential or one belonging to another user returns `ERROR_PASSKEY_NOT_FOUND` (404).
+
+| Method | Path | Request and result |
+| --- | --- | --- |
+| `GET` | `/api/pwdman/user/passkeys` | Returns an array of `{ "id", "name", "createdUtc", "lastUsedUtc", "backupEligible", "backupState" }`; the name and last-used time can be null. The response does not expose credential IDs or public keys. |
+| `PUT` | `/api/pwdman/user/passkeys/{id}` | JSON `{ "name": "My device" }`; the name may be null or empty to clear it and is limited to 100 characters. Returns `true`. |
+| `DELETE` | `/api/pwdman/user/passkeys/{id}` | JSON `{ "password": "..." }`; confirms the account password with the existing IP-based lockout. Returns `true` and records an audit event. |
+
+Removing the last passkey is allowed: existing password and TOTP login remain available. Deletion prevents future sign-in with that credential, but does not remove it from the authenticator, revoke already-issued login or long-lived tokens, or cancel a separate in-progress registration. Use HTTPS for requests containing passwords except in local development.
+
+## Secure an account
+
+`POST /api/pwdman/user/secure?locale={locale}` requires a fully authenticated login token in the `token` header and JSON `{ "password": "..." }`. Password confirmation uses the existing IP-based lockout. On success it returns `true`, revokes all login and long-lived tokens (including the current token and pending TOTP tokens), removes all passkeys, and records an audit event. Pending registrations cannot complete after the operation, including when completion races with it. Concurrent account security changes can return `ERROR_ACCOUNT_SECURITY_CONFLICT` (409); sign in again and retry if needed.
+
+If the `TemplateIdAccountSecured` email template and email service are configured, a notification is sent; delivery errors are logged and do not roll back the completed operation. The password, TOTP configuration, data-protection key and passkeys stored on authenticators are not changed. For a suspected compromise, change the account password and review other credentials and devices separately.
+
 ## Profile and administration
 
 | Method | Path | Purpose |
@@ -34,7 +76,10 @@ The registration request must be approved before profile creation. Registration 
 | `PUT` | `/api/pwdman/user/role` | Change a user's role; `usermanager` role required. |
 | `PUT` | `/api/pwdman/user/{id}/storage` | Change a user's storage quota; `usermanager` role required. |
 | `PUT` | `/api/pwdman/user/{id}/loginenabled` | Enable/disable login; `usermanager` role required. |
+| `POST` | `/api/pwdman/user/{id}/reset-2fa?locale={locale}` | Reset another user's TOTP and revoke their sessions; `usermanager` role required. |
 | `GET` | `/api/pwdman/user/audit?max={count}&before={utc}` | Read audit history; `usermanager` role required; `max` defaults to 25 and is limited to 1–1000. |
+
+Before resetting another user's TOTP, the administrator must verify their identity. The endpoint requires a fully authenticated administrator and does not permit self-reset. It returns `true` when TOTP was reset, or `false` when no TOTP configuration existed. The change revokes login, long-lived and pending TOTP tokens and records the administrator's ID in the affected user's audit history. Passwords, passkeys and data-protection keys are unchanged. Concurrent account-security changes can return `ERROR_ACCOUNT_SECURITY_CONFLICT` (409). A configured `TemplateIdAdminTwoFactorReset` notification is sent after the change; if the response is lost, check the account before retrying.
 
 ## Password backup and account data
 

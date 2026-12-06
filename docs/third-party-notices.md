@@ -8,6 +8,7 @@ MynaAPIServer uses the open-source software and external services listed below. 
 
 - [.NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10) — [MIT License](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
 - [Entity Framework Core 10](https://learn.microsoft.com/ef/core/what-is-new/ef-core-10.0/whatsnew) — [MIT License](https://github.com/dotnet/efcore/blob/main/LICENSE.txt).
+- [Fido2 .NET library](https://github.com/passwordless-lib/fido2-net-lib) — [MIT License](https://licenses.nuget.org/MIT).
 - [Friendly Captcha SDK](https://github.com/FriendlyCaptcha/friendly-captcha-sdk), loaded from jsDelivr — [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/).
 - [Markdig](https://github.com/xoofx/markdig) — [BSD 2-Clause License](https://github.com/xoofx/markdig/blob/master/license.txt).
 - [Npgsql Entity Framework provider](https://www.npgsql.org/efcore/) — [PostgreSQL License](https://github.com/npgsql/efcore.pg/blob/main/LICENSE).

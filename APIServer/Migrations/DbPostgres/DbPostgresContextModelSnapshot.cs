@@ -544,6 +544,9 @@ namespace APIServer.Migrations.DbPostgres
                     b.Property<string>("Name")
                         .HasColumnType("text");
 
+                    b.Property<byte[]>("PasskeyUserHandle")
+                        .HasColumnType("bytea");
+
                     b.Property<long?>("PasswordFileId")
                         .HasColumnType("bigint");
 
@@ -568,6 +571,10 @@ namespace APIServer.Migrations.DbPostgres
                     b.Property<string>("SecKey")
                         .HasColumnType("text");
 
+                    b.Property<long>("SessionVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
                     b.Property<long>("StorageQuota")
                         .HasColumnType("bigint");
 
@@ -583,6 +590,9 @@ namespace APIServer.Migrations.DbPostgres
                         .IsUnique();
 
                     b.HasIndex("LoginName")
+                        .IsUnique();
+
+                    b.HasIndex("PasskeyUserHandle")
                         .IsUnique();
 
                     b.HasIndex("PasswordFileId");
@@ -619,6 +629,59 @@ namespace APIServer.Migrations.DbPostgres
                         .IsUnique();
 
                     b.ToTable("UserClients");
+                });
+
+            modelBuilder.Entity("APIServer.Database.DbUserPasskey", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("Aaguid")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("BackupEligible")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("BackupState")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("CredentialId")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<long>("DbUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("LastUsedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<long>("SignCount")
+                        .HasColumnType("bigint");
+
+                    b.PrimitiveCollection<string[]>("Transports")
+                        .HasColumnType("text[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CredentialId")
+                        .IsUnique();
+
+                    b.HasIndex("DbUserId");
+
+                    b.ToTable("UserPasskeys");
                 });
 
             modelBuilder.Entity("APIServer.Database.DbUserPhoto", b =>
@@ -823,6 +886,17 @@ namespace APIServer.Migrations.DbPostgres
                     b.Navigation("DbUser");
                 });
 
+            modelBuilder.Entity("APIServer.Database.DbUserPasskey", b =>
+                {
+                    b.HasOne("APIServer.Database.DbUser", "DbUser")
+                        .WithMany("Passkeys")
+                        .HasForeignKey("DbUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DbUser");
+                });
+
             modelBuilder.Entity("APIServer.Database.DbUserPhoto", b =>
                 {
                     b.HasOne("APIServer.Database.DbUser", "User")
@@ -874,6 +948,8 @@ namespace APIServer.Migrations.DbPostgres
 
             modelBuilder.Entity("APIServer.Database.DbUser", b =>
                 {
+                    b.Navigation("Passkeys");
+
                     b.Navigation("Roles");
 
                     b.Navigation("UserPhoto");

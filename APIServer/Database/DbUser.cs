@@ -44,6 +44,8 @@ namespace APIServer.Database
 
         public DateTime? LogoutUtc { get; set; }
 
+        public long SessionVersion { get; set; }
+
         public string TOTPKey { get; set; }
 
         public long? PasswordFileId { get; set; }
@@ -69,5 +71,9 @@ namespace APIServer.Database
         public string SecKey { get; set; }
 
         public string PinHash { get; set; }
+
+        public byte[] PasskeyUserHandle { get; set; }
+
+        public List<DbUserPasskey> Passkeys { get; set; }
     }
 }

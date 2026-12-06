@@ -22,6 +22,8 @@ using APIServer.PasswordGenerator;
 using APIServer.PwdMan.Model;
 using Azure;
 using Azure.Communication.Email;
+using Fido2NetLib;
+using Fido2NetLib.Objects;
 using Markdig;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -29,9 +31,11 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.IO;
@@ -43,6 +47,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace APIServer.PwdMan
@@ -51,7 +56,9 @@ namespace APIServer.PwdMan
         IConfiguration configuration,
         ILogger<PwdManService> logger,
         DbPostgresContext dbPostgresContext,
-        IMemoryCache memoryCache) : IPwdManService
+        IMemoryCache memoryCache,
+        PasskeyFidoFactory passkeyFidoFactory,
+        PasskeyAuthenticationStore passkeyAuthenticationStore) : IPwdManService
     {
         public IConfiguration Configuration { get; } = configuration;
 
@@ -168,9 +175,18 @@ namespace APIServer.PwdMan
             var hasher = new PasswordHasher<string>();
             var hash = hasher.HashPassword(user.Name, resetPasswordModel.Password);
             user.PasswordHash = hash;
+            user.SessionVersion = checked(user.SessionVersion + 1);
             loginIpAddress.Failed = 0;
             dbContext.DbResetPasswords.Remove(resetpwd);
-            dbContext.SaveChanges();
+            try
+            {
+                dbContext.SaveChanges();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                logger.LogWarning("Password reset conflicted with another account change: {Error}", ex.Message);
+                throw new AccountSecurityConflictException();
+            }
         }
 
         // --- registration
@@ -661,9 +677,9 @@ namespace APIServer.PwdMan
                 logger.LogDebug("Login is disabled.");
                 throw new InvalidTokenException();
             }
-            if (user.LogoutUtc > securityToken.IssuedAt)
+            if (user.LogoutUtc > securityToken.IssuedAt || !HasCurrentSessionVersion(securityToken, user))
             {
-                logger.LogDebug("Token is expired.");
+                logger.LogDebug("Token is expired or revoked.");
                 throw new InvalidTokenException();
             }
             if (!useLongLivedToken && user.Requires2FA)
@@ -676,6 +692,111 @@ namespace APIServer.PwdMan
                 }
             }
             return user;
+        }
+
+        public DbUser VerifyPasskeyPassword(string authenticationToken, string password, string ipAddress)
+        {
+            var user = GetUserFromToken(authenticationToken);
+            var dbContext = GetDbContext();
+            var opt = GetOptions();
+            var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            var hasher = new PasswordHasher<string>();
+            if (hasher.VerifyHashedPassword(user.Name, user.PasswordHash, password) == PasswordVerificationResult.Failed)
+            {
+                loginIpAddress.Failed += 1;
+                dbContext.SaveChanges();
+                if (loginIpAddress.Failed >= opt.MaxLoginTryCount)
+                {
+                    throw new UnauthorizedAndLockedException();
+                }
+                throw new InvalidOldPasswordException();
+            }
+            loginIpAddress.Failed = 0;
+            dbContext.SaveChanges();
+            return user;
+        }
+
+        public List<PasskeyModel> GetPasskeys(string authenticationToken)
+        {
+            var user = GetUserFromToken(authenticationToken);
+            return GetDbContext().DbUserPasskeys.AsNoTracking()
+                .Where(p => p.DbUserId == user.Id)
+                .OrderBy(p => p.CreatedUtc).ThenBy(p => p.Id)
+                .Select(p => new PasskeyModel
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    CreatedUtc = p.CreatedUtc,
+                    LastUsedUtc = p.LastUsedUtc,
+                    BackupEligible = p.BackupEligible,
+                    BackupState = p.BackupState
+                }).ToList();
+        }
+
+        public void RenamePasskey(string authenticationToken, long id, string name)
+        {
+            var user = GetUserFromToken(authenticationToken);
+            var dbContext = GetDbContext();
+            var passkey = dbContext.DbUserPasskeys.SingleOrDefault(p => p.Id == id && p.DbUserId == user.Id)
+                ?? throw new PasskeyNotFoundException();
+            passkey.Name = name;
+            SavePasskeyChange(dbContext);
+        }
+
+        public void RemovePasskey(string authenticationToken, long id, string password, string ipAddress)
+        {
+            var user = VerifyPasskeyPassword(authenticationToken, password, ipAddress);
+            var dbContext = GetDbContext();
+            var passkey = dbContext.DbUserPasskeys.SingleOrDefault(p => p.Id == id && p.DbUserId == user.Id)
+                ?? throw new PasskeyNotFoundException();
+            dbContext.DbUserPasskeys.Remove(passkey);
+            Audit(dbContext, user, "AUDIT_PASSKEY_REMOVED_1", id.ToString(CultureInfo.InvariantCulture));
+            SavePasskeyChange(dbContext);
+        }
+
+        private static void SavePasskeyChange(DbMynaContext dbContext)
+        {
+            try
+            {
+                dbContext.SaveChanges();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new PasskeyNotFoundException();
+            }
+        }
+
+        public async Task SecureAccountAsync(string authenticationToken, string password, string ipAddress, string locale, CancellationToken cancellationToken)
+        {
+            var user = VerifyPasskeyPassword(authenticationToken, password, ipAddress);
+            var dbContext = GetDbContext();
+            var opt = GetOptions();
+            var template = GetEmailTemplateConfig("TemplateIdAccountSecured", opt, GetValidLocale(locale, dbContext, user.Email));
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await dbContext.Entry(user).ReloadAsync(cancellationToken);
+            user = GetUserFromToken(authenticationToken);
+            if (new PasswordHasher<string>().VerifyHashedPassword(user.Name, user.PasswordHash, password) == PasswordVerificationResult.Failed)
+            {
+                throw new InvalidOldPasswordException();
+            }
+            user.SessionVersion = checked(user.SessionVersion + 1);
+            Audit(dbContext, user, "AUDIT_ACCOUNT_SECURED");
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                logger.LogWarning("Securing the account conflicted with another account change: {Error}", ex.Message);
+                throw new AccountSecurityConflictException();
+            }
+            await dbContext.DbUserPasskeys.Where(p => p.DbUserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            if (template != null)
+            {
+                var text = template.PlainText.Replace("{{Name}}", user.Name).Replace("{{IPAddress}}", ipAddress);
+                await SendEmail(template.Subject, user.Email, text, opt);
+            }
         }
 
         public bool HasRole(DbUser user, string roleName)
@@ -842,7 +963,7 @@ namespace APIServer.PwdMan
                 dbContext.SaveChanges();
                 if (user.UseLongLivedToken)
                 {
-                    return GenerateLongLivedToken(user.Name, GetOptions());
+                    return GenerateLongLivedToken(user, GetOptions());
                 }
             }
             return "";
@@ -1028,6 +1149,38 @@ namespace APIServer.PwdMan
             return false;
         }
 
+        public async Task<bool> ResetUserTwoFactorAsync(string authenticationToken, long userId, string locale, CancellationToken cancellationToken)
+        {
+            var administrator = GetUserFromToken(authenticationToken);
+            if (!HasRole(administrator, "usermanager")) throw new AccessDeniedPermissionException();
+            if (administrator.Id == userId) throw new SelfResetTwoFactorException();
+            var dbContext = GetDbContext();
+            var user = await dbContext.DbUsers.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+                ?? throw new InvalidUsernameException();
+            if (!user.Requires2FA && string.IsNullOrEmpty(user.TOTPKey)) return false;
+            var opt = GetOptions();
+            var template = GetEmailTemplateConfig("TemplateIdAdminTwoFactorReset", opt, GetValidLocale(locale, dbContext, user.Email));
+            user.Requires2FA = false;
+            user.TOTPKey = "";
+            user.SessionVersion = checked(user.SessionVersion + 1);
+            Audit(dbContext, user, "AUDIT_ADMIN_RESET_2FA_1", administrator.Id.ToString(CultureInfo.InvariantCulture));
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                logger.LogWarning("Administrator two-factor reset conflicted with another account change: {Error}", ex.Message);
+                throw new AccountSecurityConflictException();
+            }
+            if (template != null)
+            {
+                var text = template.PlainText.Replace("{{Name}}", user.Name);
+                await SendEmail(template.Subject, user.Email, text, opt);
+            }
+            return true;
+        }
+
         public long GetUsedStorage(string authenticationToken, long userId)
         {
             logger.LogDebug("Get used storage for user ID {userId}...", userId);
@@ -1084,6 +1237,126 @@ namespace APIServer.PwdMan
 
         // --- authentication
 
+        public object StartPasskeyAuthentication(string ipAddress)
+        {
+            var fido = passkeyFidoFactory.Create(false);
+            var options = fido.GetAssertionOptions(new GetAssertionOptionsParams
+            {
+                AllowedCredentials = [],
+                UserVerification = UserVerificationRequirement.Required
+            });
+            var authenticationId = passkeyAuthenticationStore.Add(ipAddress, options);
+            using var json = JsonDocument.Parse(options.ToJson());
+            return new { AuthenticationId = authenticationId, PublicKey = json.RootElement.Clone() };
+        }
+
+        public async Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string locale, CancellationToken cancellationToken)
+        {
+            var fido = passkeyFidoFactory.Create(false);
+            var options = passkeyAuthenticationStore.Take(authentication.AuthenticationId);
+            var assertion = authentication.Credential;
+            if (assertion?.RawId == null || assertion.RawId.Length == 0 || assertion.RawId.Length > 1023 ||
+                assertion.Response?.UserHandle == null || assertion.Response.UserHandle.Length is 0 or > 64)
+            {
+                throw new InvalidPasskeyAuthenticationException();
+            }
+
+            try
+            {
+                return await VerifyPasskeyAndSignInAsync(authentication, assertion, options, fido, ipAddress, locale, cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                logger.LogWarning("Passkey authentication conflicted with an account change: {Error}", ex.Message);
+                throw new PasskeyAuthenticationUnavailableException();
+            }
+            catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected)
+            {
+                logger.LogWarning("Passkey authentication transaction conflicted: {SqlState}", ex.SqlState);
+                throw new PasskeyAuthenticationUnavailableException();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
+            {
+                logger.LogWarning("Passkey authentication transaction conflicted: {SqlState}", ((PostgresException)ex.InnerException).SqlState);
+                throw new PasskeyAuthenticationUnavailableException();
+            }
+            catch (InvalidOperationException ex) when (
+                ex.InnerException is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected } } ||
+                ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
+            {
+                logger.LogWarning("Passkey authentication transaction conflicted: {Error}", ex.Message);
+                throw new PasskeyAuthenticationUnavailableException();
+            }
+        }
+
+        private async Task<AuthenticationResponseModel> VerifyPasskeyAndSignInAsync(PasskeyAuthenticationModel authentication, AuthenticatorAssertionRawResponse assertion, AssertionOptions options, Fido2 fido, string ipAddress, string locale, CancellationToken cancellationToken)
+        {
+            var dbContext = GetDbContext();
+            // Reject a concurrent credential or account update instead of signing in from stale state.
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var passkey = await dbContext.DbUserPasskeys
+                .SingleOrDefaultAsync(p => p.CredentialId == assertion.RawId, cancellationToken);
+            if (passkey == null) throw new InvalidPasskeyAuthenticationException();
+            var user = await dbContext.DbUsers.SingleOrDefaultAsync(u => u.Id == passkey.DbUserId, cancellationToken);
+            if (user == null || user.PasskeyUserHandle == null || passkey.SignCount < 0 || passkey.SignCount > uint.MaxValue)
+            {
+                throw new InvalidPasskeyAuthenticationException();
+            }
+
+            VerifyAssertionResult result;
+            try
+            {
+                result = await fido.MakeAssertionAsync(new MakeAssertionParams
+                {
+                    AssertionResponse = assertion,
+                    OriginalOptions = options,
+                    StoredPublicKey = passkey.PublicKey,
+                    StoredSignatureCounter = (uint)passkey.SignCount,
+                    IsUserHandleOwnerOfCredentialIdCallback = (args, _) => Task.FromResult(
+                        args.CredentialId.AsSpan().SequenceEqual(passkey.CredentialId) &&
+                        args.UserHandle.AsSpan().SequenceEqual(user.PasskeyUserHandle))
+                }, cancellationToken);
+                var parsed = AuthenticatorAssertionResponse.Parse(assertion);
+                if (parsed.AuthenticatorData.IsBackupEligible != passkey.BackupEligible)
+                {
+                    throw new InvalidPasskeyAuthenticationException();
+                }
+            }
+            catch (Fido2VerificationException ex)
+            {
+                logger.LogWarning("Passkey authentication verification failed: {Error}", ex.Message);
+                throw new InvalidPasskeyAuthenticationException();
+            }
+
+            if (!user.LoginEnabled) throw new AccountLoginDisabledException();
+            var opt = GetOptions();
+            var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            var now = DateTime.UtcNow;
+            passkey.SignCount = result.SignCount;
+            passkey.BackupState = result.IsBackedUp;
+            passkey.LastUsedUtc = now;
+            loginIpAddress.Failed = 0;
+            loginIpAddress.Succeeded += 1;
+            user.LoginTries += 1;
+            user.LastLoginTryUtc = now;
+            var (auditParam, sendLoginWarning) = TrackLoginClient(dbContext, user, authentication.ClientUUID, authentication.ClientName, ipAddress);
+            Audit(dbContext, user, "AUDIT_LOGIN_PASSKEY_1", auditParam);
+            var response = new AuthenticationResponseModel
+            {
+                Token = GenerateToken(user, opt, false),
+                RequiresPass2 = false,
+                Username = user.Name,
+                LongLivedToken = user.UseLongLivedToken ? GenerateLongLivedToken(user, opt) : null
+            };
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            if (sendLoginWarning)
+            {
+                await SendSecurityWarningEmailAsync(user, ipAddress, opt, GetValidLocale(locale, dbContext, user.Email));
+            }
+            return response;
+        }
+
         public async Task<AuthenticationResponseModel> AuthenticateAsync(AuthenticationModel authentication, string ipAddress, string locale)
         {
             logger.LogDebug("Authenticate '{username}', locale '{locale}' with client IP address {ipAddress}...", authentication.Username, locale, ipAddress);
@@ -1120,7 +1393,7 @@ namespace APIServer.PwdMan
             {
                 user.Requires2FA = false;
             }
-            var token = GenerateToken(user.Name, opt, user.Requires2FA);
+            var token = GenerateToken(user, opt, user.Requires2FA);
             loginIpAddress.Succeeded += 1;
             if (loginIpAddress.Failed > 0)
             {
@@ -1137,37 +1410,13 @@ namespace APIServer.PwdMan
             {
                 auditAction = "AUDIT_LOGIN_BASIC_2FA_1";
             }
-            string auditParam = ipAddress;
-            var sendLoginWarning = true;
-            if (!string.IsNullOrEmpty(authentication.ClientUUID))
-            {
-                sendLoginWarning = false;
-                var userClient = dbContext.DbUserClients.SingleOrDefault(client => client.DbUserId == user.Id && client.ClientUUID == authentication.ClientUUID);
-                if (userClient == null)
-                {
-                    // send warning only if at least one login from a different client was successfull
-                    if (dbContext.DbUserClients.Any(client => client.DbUserId == user.Id))
-                    {
-                        sendLoginWarning = true;
-                    }
-                    userClient = new DbUserClient
-                    {
-                        DbUserId = user.Id,
-                        ClientUUID = authentication.ClientUUID,
-                        ClientName = authentication.ClientName
-                    };
-                    dbContext.DbUserClients.Add(userClient);
-                }
-                userClient.LastLoginIPAddress = ipAddress;
-                userClient.LastLoginUTC = DateTime.UtcNow;
-                auditParam += $" [{userClient.ClientName},{userClient.ClientUUID}]";
-            }
+            var (auditParam, sendLoginWarning) = TrackLoginClient(dbContext, user, authentication.ClientUUID, authentication.ClientName, ipAddress);
             Audit(dbContext, user, auditAction, auditParam);
             dbContext.SaveChanges();
             var ret = new AuthenticationResponseModel { Token = token, RequiresPass2 = user.Requires2FA };
             if (!user.Requires2FA && user.UseLongLivedToken)
             {
-                ret.LongLivedToken = GenerateLongLivedToken(user.Name, opt);
+                ret.LongLivedToken = GenerateLongLivedToken(user, opt);
             }
             // send security warning email if the an unknown client has been used to login
             if (sendLoginWarning)
@@ -1202,9 +1451,9 @@ namespace APIServer.PwdMan
                 logger.LogDebug("User from token not found or TOTP token not configured.");
                 throw new InvalidTokenException();
             }
-            if (user.LogoutUtc > securityToken.IssuedAt)
+            if (user.LogoutUtc > securityToken.IssuedAt || !HasCurrentSessionVersion(securityToken, user))
             {
-                logger.LogDebug("Token is expired.");
+                logger.LogDebug("Token is expired or revoked.");
                 throw new InvalidTokenException();
             }
             var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
@@ -1226,12 +1475,12 @@ namespace APIServer.PwdMan
             }
             var ret = new AuthenticationResponseModel
             {
-                Token = GenerateToken(user.Name, opt, false),
+                Token = GenerateToken(user, opt, false),
                 RequiresPass2 = true
             };
             if (user.UseLongLivedToken)
             {
-                ret.LongLivedToken = GenerateLongLivedToken(user.Name, opt);
+                ret.LongLivedToken = GenerateLongLivedToken(user, opt);
             }
             loginIpAddress.Failed = 0;
             user.LoginTries += 1;
@@ -1276,8 +1525,8 @@ namespace APIServer.PwdMan
             dbContext.SaveChanges();
             var ret = new AuthenticationResponseModel
             {
-                Token = GenerateToken(user.Name, opt, false),
-                LongLivedToken = GenerateLongLivedToken(user.Name, opt),
+                Token = GenerateToken(user, opt, false),
+                LongLivedToken = GenerateLongLivedToken(user, opt),
                 RequiresPass2 = false,
                 Username = user.Name
             };
@@ -1336,8 +1585,8 @@ namespace APIServer.PwdMan
             dbContext.SaveChanges();
             var ret = new AuthenticationResponseModel
             {
-                Token = GenerateToken(user.Name, opt, false),
-                LongLivedToken = GenerateLongLivedToken(user.Name, opt),
+                Token = GenerateToken(user, opt, false),
+                LongLivedToken = GenerateLongLivedToken(user, opt),
                 RequiresPass2 = false,
                 Username = user.Name
             };
@@ -1382,7 +1631,7 @@ namespace APIServer.PwdMan
                     var dbContext = GetDbContext();
                     var loginName = claim.Value.ToLowerInvariant();
                     var user = dbContext.DbUsers.SingleOrDefault(u => u.LoginName == loginName);
-                    if (user != null)
+                    if (user != null && HasCurrentSessionVersion(securityToken, user) && !(user.LogoutUtc > securityToken.IssuedAt))
                     {
                         user.LogoutUtc = DateTime.UtcNow;
                         Audit(dbContext, user, "AUDIT_LOGOUT");
@@ -2258,6 +2507,27 @@ namespace APIServer.PwdMan
 
         // --- private static
 
+        private static (string AuditParam, bool SendWarning) TrackLoginClient(DbMynaContext dbContext, DbUser user, string clientUuid, string clientName, string ipAddress)
+        {
+            var auditParam = ipAddress;
+            var sendWarning = true;
+            if (!string.IsNullOrEmpty(clientUuid))
+            {
+                sendWarning = false;
+                var client = dbContext.DbUserClients.SingleOrDefault(c => c.DbUserId == user.Id && c.ClientUUID == clientUuid);
+                if (client == null)
+                {
+                    sendWarning = dbContext.DbUserClients.Any(c => c.DbUserId == user.Id);
+                    client = new DbUserClient { DbUserId = user.Id, ClientUUID = clientUuid, ClientName = clientName };
+                    dbContext.DbUserClients.Add(client);
+                }
+                client.LastLoginIPAddress = ipAddress;
+                client.LastLoginUTC = DateTime.UtcNow;
+                auditParam += $" [{client.ClientName},{client.ClientUUID}]";
+            }
+            return (auditParam, sendWarning);
+        }
+
         private static void Audit(DbMynaContext dbContext, DbUser user, string action, params string[] actionParams)
         {
             if (actionParams.Any())
@@ -2303,14 +2573,22 @@ namespace APIServer.PwdMan
             return false;
         }
 
-        private static string GenerateToken(string username, PwdManOptions opt, bool requires2FA)
+        private static bool HasCurrentSessionVersion(JwtSecurityToken token, DbUser user)
         {
-            return GenerateTokenPerType(false, username, opt, requires2FA);
+            var claim = token.Claims.FirstOrDefault(c => c.Type == "session_version");
+            // Tokens issued before session versions were introduced belong to version zero.
+            return claim == null ? user.SessionVersion == 0 :
+                long.TryParse(claim.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version == user.SessionVersion;
         }
 
-        private static string GenerateLongLivedToken(string username, PwdManOptions opt)
+        private static string GenerateToken(DbUser user, PwdManOptions opt, bool requires2FA)
         {
-            return GenerateTokenPerType(true, username, opt);
+            return GenerateTokenPerType(false, user, opt, requires2FA);
+        }
+
+        private static string GenerateLongLivedToken(DbUser user, PwdManOptions opt)
+        {
+            return GenerateTokenPerType(true, user, opt);
         }
 
         private static SymmetricSecurityKey GetSymmetricSecurityKey(string signKey)
@@ -2328,7 +2606,7 @@ namespace APIServer.PwdMan
             return new SymmetricSecurityKey(signKeyBytes);
         }
 
-        private static string GenerateTokenPerType(bool useLongLivedToken, string username, PwdManOptions opt, bool requires2FA = false)
+        private static string GenerateTokenPerType(bool useLongLivedToken, DbUser user, PwdManOptions opt, bool requires2FA = false)
         {
             var signKey = useLongLivedToken ? opt.TokenConfig.LongLivedSignKey : opt.TokenConfig.SignKey;
             if (string.IsNullOrEmpty(signKey)) throw new ArgumentException("Token signing key configuration is missing.");
@@ -2348,7 +2626,8 @@ namespace APIServer.PwdMan
                 tokenDescriptor.Expires = DateTime.UtcNow.AddMinutes(opt.TokenConfig.ExpireMinutes);
             }
             tokenDescriptor.Claims = new Dictionary<string, object>();
-            tokenDescriptor.Claims[ClaimTypes.Name] = username;
+            tokenDescriptor.Claims[ClaimTypes.Name] = user.Name;
+            tokenDescriptor.Claims["session_version"] = user.SessionVersion;
             if (requires2FA)
             {
                 tokenDescriptor.Claims["amr"] = "2fa";

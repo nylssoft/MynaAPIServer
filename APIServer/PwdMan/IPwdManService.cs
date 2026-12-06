@@ -21,6 +21,7 @@ using APIServer.PwdMan.Model;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace APIServer.PwdMan
@@ -59,6 +60,16 @@ namespace APIServer.PwdMan
 
         DbUser GetUserFromToken(string authenticationToken, bool useLongLivedToken = false);
 
+        DbUser VerifyPasskeyPassword(string authenticationToken, string password, string ipAddress);
+
+        List<PasskeyModel> GetPasskeys(string authenticationToken);
+
+        void RenamePasskey(string authenticationToken, long id, string name);
+
+        void RemovePasskey(string authenticationToken, long id, string password, string ipAddress);
+
+        Task SecureAccountAsync(string authenticationToken, string password, string ipAddress, string locale, CancellationToken cancellationToken);
+
         bool HasRole(DbUser user, string roleName);
 
         UserModel GetUser(string authenticationToken, bool details = false);
@@ -68,6 +79,8 @@ namespace APIServer.PwdMan
         long GetUsedStorage(string authenticationToken, long userId);
 
         bool UnlockUser(string authenticationToken, string username);
+
+        Task<bool> ResetUserTwoFactorAsync(string authenticationToken, long userId, string locale, CancellationToken cancellationToken);
 
         User2FAKeyModel GenerateUser2FAKey(string authenticationToken, bool forceNew);
 
@@ -96,6 +109,10 @@ namespace APIServer.PwdMan
         // --- authentication
 
         Task<AuthenticationResponseModel> AuthenticateAsync(AuthenticationModel authentication, string ipAddress, string locale);
+
+        object StartPasskeyAuthentication(string ipAddress);
+
+        Task<AuthenticationResponseModel> AuthenticatePasskeyAsync(PasskeyAuthenticationModel authentication, string ipAddress, string locale, CancellationToken cancellationToken);
 
         AuthenticationResponseModel AuthenticateTOTP(string token, string totp, string ipAddress);
 

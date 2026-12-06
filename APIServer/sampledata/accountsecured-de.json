@@ -1,0 +1,4 @@
+{
+  "Subject": "Sicherheitsaktion für dein Konto",
+  "PlainText": "Hallo {{Name}},\n\ndein Konto wurde von der IP-Adresse {{IPAddress}} aus gesichert. Alle Sitzungen wurden widerrufen und alle registrierten Passkeys vom Server entfernt.\n\nFalls du diese Aktion nicht durchgeführt hast, ändere dein Kennwort und überprüfe die Sicherheit deines Kontos. Passkeys können sich weiterhin auf deinen Geräten befinden und dort entfernt werden.\n\nDies ist eine automatisch generierte Nachricht."
+}

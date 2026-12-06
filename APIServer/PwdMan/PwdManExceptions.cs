@@ -75,6 +75,14 @@ namespace APIServer.PwdMan
         }
     }
 
+    public class SelfResetTwoFactorException : APIException
+    {
+        public SelfResetTwoFactorException() :
+            base("ERROR_SELF_RESET_2FA", 400)
+        {
+        }
+    }
+
     public class Requires2FAException : APIException
     {
         public Requires2FAException() :
@@ -87,6 +95,54 @@ namespace APIServer.PwdMan
     {
         public InvalidTokenException() :
             base("ERROR_INVALID_TOKEN", 401)
+        {
+        }
+    }
+
+    public class AccountSecurityConflictException : APIException
+    {
+        public AccountSecurityConflictException() :
+            base("ERROR_ACCOUNT_SECURITY_CONFLICT", 409)
+        {
+        }
+    }
+
+    public class InvalidPasskeyAuthenticationException : APIException
+    {
+        public InvalidPasskeyAuthenticationException() :
+            base("ERROR_INVALID_PASSKEY_AUTHENTICATION", 401)
+        {
+        }
+    }
+
+    public class PasskeyAuthenticationUnavailableException : APIException
+    {
+        public PasskeyAuthenticationUnavailableException() :
+            base("ERROR_PASSKEY_AUTHENTICATION_UNAVAILABLE", 503)
+        {
+        }
+    }
+
+    public class PasskeyNotFoundException : APIException
+    {
+        public PasskeyNotFoundException() :
+            base("ERROR_PASSKEY_NOT_FOUND", 404)
+        {
+        }
+    }
+
+    public class InvalidPasskeyRegistrationException : APIException
+    {
+        public InvalidPasskeyRegistrationException() :
+            base("ERROR_INVALID_PASSKEY_REGISTRATION", 400)
+        {
+        }
+    }
+
+    public class PasskeyRegistrationUnavailableException : APIException
+    {
+        public PasskeyRegistrationUnavailableException() :
+            base("ERROR_PASSKEY_REGISTRATION_UNAVAILABLE", 503)
         {
         }
     }
