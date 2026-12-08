@@ -1874,6 +1874,20 @@ namespace APIServer.PwdMan
 
         // --- data deletion
 
+        public bool ExecuteConfirmedDataDeletion(string authenticationToken, string password, string ipAddress, Func<bool> delete)
+        {
+            var user = VerifyPasskeyPassword(authenticationToken, password, ipAddress);
+            var dbContext = GetDbContext();
+            using var transaction = dbContext.Database.BeginTransaction();
+            var locked = dbContext.DbUsers.Where(u => u.Id == user.Id && u.LoginEnabled &&
+                    u.SessionVersion == user.SessionVersion && u.LogoutUtc == user.LogoutUtc && u.PasswordHash == user.PasswordHash)
+                .ExecuteUpdate(setters => setters.SetProperty(u => u.SessionVersion, u => u.SessionVersion));
+            if (locked != 1) throw new AccountSecurityConflictException();
+            var result = delete();
+            transaction.Commit();
+            return result;
+        }
+
         public bool DeleteDiary(string authenticationToken)
         {
             logger.LogDebug("Delete diary...");
@@ -1943,24 +1957,36 @@ namespace APIServer.PwdMan
             return false;
         }
 
+        public bool DeleteOwnAccount(string authenticationToken, string password, string ipAddress)
+        {
+            var user = VerifyPasskeyPassword(authenticationToken, password, ipAddress);
+            var dbContext = GetDbContext();
+            using var transaction = dbContext.Database.BeginTransaction();
+            var locked = dbContext.DbUsers.Where(u => u.Id == user.Id && u.LoginEnabled &&
+                    u.SessionVersion == user.SessionVersion && u.LogoutUtc == user.LogoutUtc && u.PasswordHash == user.PasswordHash)
+                .ExecuteUpdate(setters => setters.SetProperty(u => u.SessionVersion, u => u.SessionVersion));
+            if (locked != 1) throw new AccountSecurityConflictException();
+            DeleteUserData(dbContext, user);
+            transaction.Commit();
+            return true;
+        }
+
         public bool DeleteUser(string authenticationToken, string username)
         {
             logger.LogDebug("Delete username '{username}'...", username);
-            var user = GetUserFromToken(authenticationToken);
+            var administrator = GetUserFromToken(authenticationToken);
+            if (!HasRole(administrator, "usermanager") || administrator.LoginName == username.ToLowerInvariant())
+                throw new AccessDeniedPermissionException();
             var dbContext = GetDbContext();
             var loginName = username.ToLowerInvariant();
-            if (user.LoginName != loginName)
-            {
-                if (!HasRole(user, "usermanager"))
-                {
-                    throw new AccessDeniedPermissionException();
-                }
-                user = dbContext.DbUsers.SingleOrDefault(u => u.LoginName == loginName);
-                if (user == null)
-                {
-                    throw new InvalidUsernameException();
-                }
-            }
+            var user = dbContext.DbUsers.SingleOrDefault(u => u.LoginName == loginName)
+                ?? throw new InvalidUsernameException();
+            DeleteUserData(dbContext, user);
+            return true;
+        }
+
+        private static void DeleteUserData(DbMynaContext dbContext, DbUser user)
+        {
             var usermanagerRole = dbContext.DbRoles.SingleOrDefault((r) => r.DbUserId == user.Id && r.Name == "usermanager");
             if (usermanagerRole != null)
             {
@@ -1994,7 +2020,6 @@ namespace APIServer.PwdMan
             dbContext.DbDocContents.RemoveRange(delDocContents);
             dbContext.DbUsers.Remove(user);
             dbContext.SaveChanges();
-            return true;
         }
 
         // --- audit

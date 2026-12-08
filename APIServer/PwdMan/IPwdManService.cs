@@ -148,6 +148,8 @@ namespace APIServer.PwdMan
 
         // --- data deletion
 
+        bool ExecuteConfirmedDataDeletion(string authenticationToken, string password, string ipAddress, Func<bool> delete);
+
         bool DeleteDiary(string authenticationToken);
 
         bool DeleteDocuments(string authenticationToken);
@@ -155,6 +157,8 @@ namespace APIServer.PwdMan
         bool DeleteNotes(string authenticationToken);
 
         bool DeletePasswordFile(string authenticationToken);
+
+        bool DeleteOwnAccount(string authenticationToken, string password, string ipAddress);
 
         bool DeleteUser(string authenticationToken, string username);
 
