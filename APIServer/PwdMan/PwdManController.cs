@@ -483,30 +483,51 @@ namespace APIServer.PwdMan
 
         [HttpDelete]
         [Route("api/pwdman/diary")]
-        public IActionResult DeleteDiary()
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult DeleteDiary([FromBody] SecureAccountModel request)
         {
-            return new JsonResult(PwdManService.DeleteDiary(GetToken()));
+            return DeleteData(request, () => PwdManService.DeleteDiary(GetToken()));
         }
 
         [HttpDelete]
         [Route("api/pwdman/documents")]
-        public IActionResult DeleteDocuments()
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult DeleteDocuments([FromBody] SecureAccountModel request)
         {
-            return new JsonResult(PwdManService.DeleteDocuments(GetToken()));
+            return DeleteData(request, () => PwdManService.DeleteDocuments(GetToken()));
         }
 
         [HttpDelete]
         [Route("api/pwdman/notes")]
-        public IActionResult DeleteNotes()
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult DeleteNotes([FromBody] SecureAccountModel request)
         {
-            return new JsonResult(PwdManService.DeleteNotes(GetToken()));
+            return DeleteData(request, () => PwdManService.DeleteNotes(GetToken()));
         }
 
         [HttpDelete]
         [Route("api/pwdman/file")]
-        public IActionResult DeletePasswordFile()
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult DeletePasswordFile([FromBody] SecureAccountModel request)
         {
-            return new JsonResult(PwdManService.DeletePasswordFile(GetToken()));
+            return DeleteData(request, () => PwdManService.DeletePasswordFile(GetToken()));
+        }
+
+        private IActionResult DeleteData(SecureAccountModel request, System.Func<bool> delete)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            return new JsonResult(PwdManService.ExecuteConfirmedDataDeletion(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(), delete));
+        }
+
+        [HttpDelete]
+        [Route("api/pwdman/user/self")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult DeleteOwnAccount([FromBody] SecureAccountModel request)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            return new JsonResult(PwdManService.DeleteOwnAccount(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString()));
         }
 
         [HttpDelete]

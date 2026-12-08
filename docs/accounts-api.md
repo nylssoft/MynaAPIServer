@@ -85,12 +85,18 @@ Before resetting another user's TOTP, the administrator must verify their identi
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` / `POST` / `DELETE` | `/api/pwdman/file` | Read, save, or delete the user's encoded password-backup payload. |
-| `DELETE` | `/api/pwdman/diary` | Delete the user's diary. |
-| `DELETE` | `/api/pwdman/documents` | Delete the user's documents. |
-| `DELETE` | `/api/pwdman/notes` | Delete the user's notes. |
-| `DELETE` | `/api/pwdman/user` | Delete a user by JSON string username; administrative authorization applies. |
+| `GET` / `POST` / `DELETE` | `/api/pwdman/file` | Read, save, or delete the user's encoded password-file payload. |
+| `DELETE` | `/api/pwdman/diary` | Delete all the user's diary entries. |
+| `DELETE` | `/api/pwdman/documents` | Delete all owned documents and folders, including shared items, but not contacts. |
+| `DELETE` | `/api/pwdman/notes` | Delete all the user's notes. |
+| `DELETE` | `/api/contacts` | Delete the user's encrypted contacts collection. |
+| `DELETE` | `/api/pwdman/user/self` | Delete the authenticated account with JSON `{ "password": "..." }`; the account password is rechecked. |
+| `DELETE` | `/api/pwdman/user` | Delete another user by JSON string username; the `usermanager` role is required and self-deletion is not allowed. |
 | `GET` | `/api/pwdman/photo?username={username}` | Get a profile-photo reference for a username. |
 | `GET` | `/api/pwdman/photo/content?photoId={id}&userId={id}` | Fetch photo bytes by identifier. |
+
+Self-deletion requires a fully authenticated token, applies the existing IP-based password lockout, and returns `true` after deletion. The last user manager cannot be deleted (`ERROR_USERMANAGER_REQUIRED`). If the response is lost, the deletion may already have completed; check the account status before retrying. Existing clients that previously used `DELETE /api/pwdman/user` to delete their own account must migrate to the new endpoint.
+
+Each data-category `DELETE` listed above now requires a fully authenticated token and JSON `{ "password": "..." }`. The existing IP-based password lockout applies. The operation returns `true` if data was deleted or `false` if none existed. An account-security race can return `ERROR_ACCOUNT_SECURITY_CONFLICT` (409). If the response is lost, check the category before retrying. Deploy compatible clients together with this API: older clients that delete the final password or contact using the bulk endpoints will otherwise fail. Current clients instead save an empty encrypted collection, which remains present and can trigger an existing-data confirmation on import. These password checks protect the bulk operations, not individual deletions or replacement of encrypted collections; a fully authenticated client can still remove items individually. Appointments are not included.
 
 Additional routes support photo upload/removal, storage usage, account unlock, and password-reset preference. See `PwdManController.cs` for their exact request models. Account and authorization errors are returned as Problem Details with a status code and an `ERROR_*` title. Never log or expose login, long-lived, reset, or appointment access tokens.

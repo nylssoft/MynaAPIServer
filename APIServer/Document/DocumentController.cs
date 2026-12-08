@@ -16,6 +16,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 using APIServer.PwdMan;
+using APIServer.PwdMan.Model;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
@@ -146,9 +147,13 @@ namespace APIServer.Document
 
         [HttpDelete]
         [Route("api/contacts")]
-        public IActionResult DeleteContacts()
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult DeleteContacts([FromBody] SecureAccountModel request)
         {
-            return new JsonResult(DocumentService.DeleteContacts(PwdManService, GetToken()));
+            if (request == null || string.IsNullOrEmpty(request.Password)) throw new MissingParameterException();
+            if (request.Password.Length > Limits.MAX_PASSWORD) throw new InputValueTooLargeException();
+            return new JsonResult(PwdManService.ExecuteConfirmedDataDeletion(GetToken(), request.Password, HttpContext.Connection.RemoteIpAddress.ToString(),
+                () => DocumentService.DeleteContacts(PwdManService, GetToken())));
         }
 
         // --- private
