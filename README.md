@@ -22,6 +22,8 @@ The browser encrypts protected content before sending it to the server and decry
 
 Encryption does not apply to everything the server stores. Files uploaded directly to shared folders are unencrypted. Public files can be downloaded without signing in; family files require the `family` role. Users with the `usermanager` role manage accounts and can configure sharing for folders they own. Changing a folder's visibility does not retroactively change its existing files or subfolders.
 
+Account activity includes successful password changes and resets, two-factor changes, and administrator role, sign-in and unlock changes. Administrative entries appear in the affected user's history and identify the administrator by ID. The history is deleted with the account.
+
 The portal's import and export tools are documented in the [TsMynaPortal README](https://github.com/nylssoft/TsMynaPortal#back-up-and-restore-your-data).
 
 ## Run locally

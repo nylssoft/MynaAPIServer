@@ -178,6 +178,7 @@ namespace APIServer.PwdMan
             user.SessionVersion = checked(user.SessionVersion + 1);
             loginIpAddress.Failed = 0;
             dbContext.DbResetPasswords.Remove(resetpwd);
+            Audit(dbContext, user, "AUDIT_PASSWORD_RESET");
             try
             {
                 dbContext.SaveChanges();
@@ -890,6 +891,7 @@ namespace APIServer.PwdMan
                 {
                     ip.Failed = 0;
                 }
+                Audit(dbContext, user, "AUDIT_ADMIN_UNLOCK_1", adminuser.Id.ToString(CultureInfo.InvariantCulture));
                 dbContext.SaveChanges();
                 return true;
             }
@@ -931,6 +933,7 @@ namespace APIServer.PwdMan
                 {
                     user.Requires2FA = true;
                     var dbContext = GetDbContext();
+                    Audit(dbContext, user, "AUDIT_2FA_ENABLED");
                     dbContext.SaveChanges();
                     return true;
                 }
@@ -944,9 +947,11 @@ namespace APIServer.PwdMan
             var user = GetUserFromToken(authenticationToken);
             if (user.Requires2FA || !string.IsNullOrEmpty(user.TOTPKey))
             {
+                var wasEnabled = user.Requires2FA;
                 user.Requires2FA = false;
                 user.TOTPKey = "";
                 var dbContext = GetDbContext();
+                Audit(dbContext, user, wasEnabled ? "AUDIT_2FA_DISABLED" : "AUDIT_2FA_SETUP_CLEARED");
                 dbContext.SaveChanges();
                 return true;
             }
@@ -1100,6 +1105,8 @@ namespace APIServer.PwdMan
             }
             if (changed)
             {
+                Audit(dbContext, user, model.Assigned ? "AUDIT_ADMIN_ROLE_ADDED_1_2" : "AUDIT_ADMIN_ROLE_REMOVED_1_2",
+                    model.RoleName, adminuser.Id.ToString(CultureInfo.InvariantCulture));
                 dbContext.SaveChanges();
             }
             return changed;
@@ -1145,6 +1152,8 @@ namespace APIServer.PwdMan
                     throw new SelfUpdateLoginEnabledException();
                 }
                 user.LoginEnabled = loginEnabled;
+                Audit(dbContext, user, loginEnabled ? "AUDIT_ADMIN_LOGIN_ENABLED_1" : "AUDIT_ADMIN_LOGIN_DISABLED_1",
+                    adminuser.Id.ToString(CultureInfo.InvariantCulture));
                 dbContext.SaveChanges();
                 return true;
             }
@@ -1622,6 +1631,7 @@ namespace APIServer.PwdMan
             user.PasswordHash = hasher.HashPassword(user.Name, userPassswordChange.NewPassword);
             user.LogoutUtc = DateTime.UtcNow;
             var dbContext = GetDbContext();
+            Audit(dbContext, user, "AUDIT_PASSWORD_CHANGED");
             dbContext.SaveChanges();
         }
 
