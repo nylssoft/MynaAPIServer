@@ -246,8 +246,8 @@ namespace APIServer.PwdMan
 
         public List<OutstandingRegistrationModel> GetOutstandingRegistrations(string authenticationToken)
         {
-            logger.LogDebug("Returns outstanding registrations...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Returns outstanding registrations...");
             if (!HasRole(user, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -271,9 +271,9 @@ namespace APIServer.PwdMan
 
         public async Task<string> ConfirmRegistrationAsync(string authenticationToken, OutstandingRegistrationModel confirmation)
         {
-            logger.LogDebug("Confirm registration for email addresss '{email}'...", confirmation.Email);
-            var email = confirmation.Email.ToLowerInvariant();
             var adminuser = GetUserFromToken(authenticationToken);
+            var email = confirmation.Email.ToLowerInvariant();
+            logger.LogDebug("Confirm registration for email addresss '{email}'...", confirmation.Email);
             if (!HasRole(adminuser, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -598,8 +598,8 @@ namespace APIServer.PwdMan
 
         public string UploadPhoto(string authenticationToken, string contentType, Stream contentStream)
         {
-            logger.LogDebug("Upload photo...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Upload photo...");
             using var stream = new MemoryStream();
             var buffer = new byte[81920];
             int bytesRead;
@@ -631,8 +631,8 @@ namespace APIServer.PwdMan
 
         public bool DeletePhoto(string authenticationToken)
         {
-            logger.LogDebug("Delete photo...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Delete photo...");
             var dbContext = GetDbContext();
             var userPhoto = dbContext.DbUserPhotos.SingleOrDefault(photo => photo.DbUserId == user.Id);
             if (userPhoto != null || !string.IsNullOrEmpty(user.Photo))
@@ -822,8 +822,8 @@ namespace APIServer.PwdMan
 
         public UserModel GetUser(string authenticationToken, bool details = false)
         {
-            logger.LogDebug("Get user, details: {details}...", details);
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Get user, details: {details}...", details);
             var userModel = new UserModel
             {
                 Id = user.Id,
@@ -869,8 +869,8 @@ namespace APIServer.PwdMan
 
         public bool UnlockUser(string authenticationToken, string username)
         {
-            logger.LogDebug("Unlock username '{username}'...", username);
             var adminuser = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Unlock username '{username}'...", username);
             if (!HasRole(adminuser, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -900,8 +900,8 @@ namespace APIServer.PwdMan
 
         public User2FAKeyModel GenerateUser2FAKey(string authenticationToken, bool forceNew)
         {
-            logger.LogDebug("Generate user secret key for two factor authentication, forceNew: {forceNew}...", forceNew);
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Generate user secret key for two factor authentication, forceNew: {forceNew}...", forceNew);
             if (user.Requires2FA)
             {
                 throw new TwoFactorAuthenticationAlreadyActivated();
@@ -924,8 +924,8 @@ namespace APIServer.PwdMan
 
         public bool EnableUser2FA(string authenticationToken, string totp)
         {
-            logger.LogDebug("Enable user two factor authentication...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Enable user two factor authentication...");
             if (!user.Requires2FA && !string.IsNullOrEmpty(user.TOTPKey))
             {
                 var opt = GetOptions();
@@ -943,8 +943,8 @@ namespace APIServer.PwdMan
 
         public bool DisableUser2FA(string authenticationToken)
         {
-            logger.LogDebug("Disable user two factor authentication...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Disable user two factor authentication...");
             if (user.Requires2FA || !string.IsNullOrEmpty(user.TOTPKey))
             {
                 var wasEnabled = user.Requires2FA;
@@ -960,8 +960,8 @@ namespace APIServer.PwdMan
 
         public string UpdateUserUseLongLivedToken(string authenticationToken, bool useLongLivedToken)
         {
-            logger.LogDebug("Update user long-lived token usage to {useLongLivedToken}...", useLongLivedToken);
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update user long-lived token usage to {useLongLivedToken}...", useLongLivedToken);
             if (user.UseLongLivedToken != useLongLivedToken)
             {
                 user.PinHash = null;
@@ -978,8 +978,8 @@ namespace APIServer.PwdMan
 
         public bool UpdateUserPin(string authenticationToken, string pin)
         {
-            logger.LogDebug("Update user pin...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update user pin...");
             if (!user.UseLongLivedToken)
             {
                 logger.LogDebug("User not configured for long lived token usage.");
@@ -1003,8 +1003,8 @@ namespace APIServer.PwdMan
 
         public bool UpdateUserAllowResetPassword(string authenticationToken, bool allowResetPassword)
         {
-            logger.LogDebug("Update user allow reset password to {allowResetPassword}...", allowResetPassword);
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update user allow reset password to {allowResetPassword}...", allowResetPassword);
             if (user.AllowResetPassword != allowResetPassword)
             {
                 user.AllowResetPassword = allowResetPassword;
@@ -1017,12 +1017,12 @@ namespace APIServer.PwdMan
 
         public bool UpdateUsername(string authenticationToken, string username)
         {
-            logger.LogDebug("Update user name to {username}", username);
             if (!IsValidUsername(username))
             {
                 throw new InvalidUsernameException();
             }
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update user name to {username}", username);
             var dbContext = GetDbContext();
             if (username != user.Name)
             {
@@ -1041,12 +1041,12 @@ namespace APIServer.PwdMan
 
         public bool UpdateUserEmailAddress(string authenticationToken, string emailAddress)
         {
-            logger.LogDebug("Update user email address to {emailAddress}", emailAddress);
             if (!IsValidEmailAddress(emailAddress))
             {
                 throw new InvalidEmailAddressException();
             }
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update user email address to {emailAddress}", emailAddress);
             emailAddress = emailAddress.ToLowerInvariant();
             if (emailAddress != user.Email)
             {
@@ -1064,8 +1064,8 @@ namespace APIServer.PwdMan
 
         public bool UpdateUserRole(string authenticationToken, UserUpdateRoleModel model)
         {
-            logger.LogDebug("Update role '{roleName}' for user '{username}', set assigned to {assigned}...", model.RoleName, model.Username, model.Assigned);
             var adminuser = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update role '{roleName}' for user '{username}', set assigned to {assigned}...", model.RoleName, model.Username, model.Assigned);
             if (!HasRole(adminuser, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -1114,12 +1114,12 @@ namespace APIServer.PwdMan
 
         public bool UpdateUserStorageQuota(string authenticationToken, long userId, long quota)
         {
-            logger.LogDebug("Update storage quota for user ID {userId} to {quota}...", userId, quota);
             if (quota < 2 * 1024 * 1024 || quota > 1000 * 1024 * 1024)
             {
                 throw new InvalidStorageQuotaException();
             }
             var adminuser = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update storage quota for user ID {userId} to {quota}...", userId, quota);
             if (!HasRole(adminuser, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -1137,8 +1137,8 @@ namespace APIServer.PwdMan
 
         public bool UpdateUserLoginEnabled(string authenticationToken, long userId, bool loginEnabled)
         {
-            logger.LogDebug("Update login enabled for user ID {userId} to {loginEnabled}...", userId, loginEnabled);
             var adminuser = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Update login enabled for user ID {userId} to {loginEnabled}...", userId, loginEnabled);
             if (!HasRole(adminuser, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -1194,8 +1194,8 @@ namespace APIServer.PwdMan
 
         public long GetUsedStorage(string authenticationToken, long userId)
         {
-            logger.LogDebug("Get used storage for user ID {userId}...", userId);
             var adminuser = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Get used storage for user ID {userId}...", userId);
             if (!HasRole(adminuser, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -1207,8 +1207,8 @@ namespace APIServer.PwdMan
 
         public List<UserModel> GetUsers(string authenticationToken)
         {
-            logger.LogDebug("Get users...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Get users...");
             if (!HasRole(user, "usermanager"))
             {
                 throw new AccessDeniedPermissionException();
@@ -1612,8 +1612,8 @@ namespace APIServer.PwdMan
 
         public void ChangeUserPassword(string authenticationToken, UserPasswordChangeModel userPassswordChange)
         {
-            logger.LogDebug("Change user password...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Change user password...");
             var hasher = new PasswordHasher<string>();
             var verifyResult = hasher.VerifyHashedPassword(user.Name, user.PasswordHash, userPassswordChange.OldPassword);
             if (verifyResult == PasswordVerificationResult.Failed)
@@ -1665,8 +1665,8 @@ namespace APIServer.PwdMan
 
         public void SavePasswordFile(string authenticationToken, string encodedContent)
         {
-            logger.LogDebug("Save password file...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Save password file...");
             var dbContext = GetDbContext();
             if (user.PasswordFileId == null)
             {
@@ -1683,8 +1683,8 @@ namespace APIServer.PwdMan
 
         public string GetPasswordFile(string authenticationToken)
         {
-            logger.LogDebug("Get password file...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Get password file...");
             if (user.PasswordFileId == null)
             {
                 throw new PasswordFileNotFoundException();
@@ -1827,8 +1827,8 @@ namespace APIServer.PwdMan
 
         public string GetFamilyAccessToken(string authenticationToken)
         {
-            logger.LogDebug("Get family access token...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Get family access token...");
             if (HasRole(user, "family"))
             {
                 var opt = GetOptions();
@@ -1900,8 +1900,8 @@ namespace APIServer.PwdMan
 
         public bool DeleteDiary(string authenticationToken)
         {
-            logger.LogDebug("Delete diary...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Delete diary...");
             var dbContext = GetDbContext();
             var delDiaryEntries = dbContext.DbDiaries.Where(item => item.DbUserId == user.Id);
             if (delDiaryEntries.Any())
@@ -1915,8 +1915,8 @@ namespace APIServer.PwdMan
 
         public bool DeleteDocuments(string authenticationToken)
         {
-            logger.LogDebug("Delete documents...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Delete documents...");
             var dbContext = GetDbContext();
             var delDocItems = dbContext.DbDocItems.Where(item => item.OwnerId == user.Id && item.Type != DbDocItemType.Contacts);
             if (delDocItems.Any())
@@ -1939,8 +1939,8 @@ namespace APIServer.PwdMan
 
         public bool DeleteNotes(string authenticationToken)
         {
-            logger.LogDebug("Delete notes...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Delete notes...");
             var dbContext = GetDbContext();
             var delNoteItems = dbContext.DbNotes.Where(item => item.DbUserId == user.Id);
             if (delNoteItems.Any())
@@ -1954,8 +1954,8 @@ namespace APIServer.PwdMan
 
         public bool DeletePasswordFile(string authenticationToken)
         {
-            logger.LogDebug("Delete password file...");
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Delete password file...");
             if (user.PasswordFileId != null)
             {
                 var dbContext = GetDbContext();
@@ -1983,8 +1983,8 @@ namespace APIServer.PwdMan
 
         public bool DeleteUser(string authenticationToken, string username)
         {
-            logger.LogDebug("Delete username '{username}'...", username);
             var administrator = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Delete username '{username}'...", username);
             if (!HasRole(administrator, "usermanager") || administrator.LoginName == username.ToLowerInvariant())
                 throw new AccessDeniedPermissionException();
             var dbContext = GetDbContext();
@@ -2036,11 +2036,11 @@ namespace APIServer.PwdMan
 
         public List<AuditModel> GetAudit(string authenticationToken, int maxResults, DateTime? beforeUtc)
         {
-            logger.LogDebug("Get {maxResults} audit items before {beforeUtc}...", maxResults, beforeUtc);
             var ret = new List<AuditModel>();
             var user = GetUserFromToken(authenticationToken);
+            logger.LogDebug("Get {maxResults} audit items before {beforeUtc}...", maxResults, beforeUtc);
             var dbContext = GetDbContext();
-            Func<DbAudit, bool> where;
+            System.Linq.Expressions.Expression<Func<DbAudit, bool>> where;
             if (!beforeUtc.HasValue)
             {
                 where = a => a.DbUserId == user.Id;
@@ -2054,6 +2054,10 @@ namespace APIServer.PwdMan
                 .OrderByDescending(a => a.PerformedUtc)
                 .ThenByDescending(a => a.Id)
                 .Take(maxResults);
+            if (logger.IsEnabled(LogLevel.Debug))
+            {
+                logger.LogDebug("Audit query SQL: {sql}", auditItems.ToQueryString());
+            }
             foreach (var auditItem in auditItems)
             {
                 ret.Add(new AuditModel { PerformedUtc = auditItem.PerformedUtc, Action = auditItem.Action });
