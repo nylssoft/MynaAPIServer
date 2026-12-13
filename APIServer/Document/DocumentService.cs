@@ -16,6 +16,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 using APIServer.Database;
+using APIServer.APIError;
 using APIServer.Document.Model;
 using APIServer.PwdMan;
 using Microsoft.EntityFrameworkCore;
@@ -73,16 +74,32 @@ namespace APIServer.Document
             return ret;
         }
 
-        public ItemModel UploadDocument(IPwdManService pwdManService, string authenticationToken, long parentId, string name, Stream stream, bool overwrite)
+        public ItemModel UploadDocument(IPwdManService pwdManService, string authenticationToken, long parentId, string name, Stream stream, bool overwrite, bool createMarkdown, bool markdownEncrypted, string markdownAccessRole)
         {
             logger.LogDebug("Upload document with '{name}' into parent ID {parentId}...", name, parentId);
             name = name.Trim();
             var user = pwdManService.GetUserFromToken(authenticationToken);
             var dbContext = pwdManService.GetDbContext();
+            using var transaction = createMarkdown ? dbContext.Database.BeginTransaction() : null;
+            if (createMarkdown)
+            {
+                // Block concurrent writes until the collision check and insert are committed.
+                dbContext.Database.ExecuteSqlRaw("LOCK TABLE \"DocItems\" IN SHARE ROW EXCLUSIVE MODE");
+            }
             var sum = dbContext.DbDocItems.Where(item => item.Type == DbDocItemType.Item && item.OwnerId == user.Id).Sum(item => item.Size);
             var parentItem = GetItemById(dbContext, user, parentId);
             if (parentItem != null)
             {
+                if (createMarkdown)
+                {
+                    if (parentItem.Type != DbDocItemType.Folder && parentItem.Type != DbDocItemType.Volume)
+                        throw new InvalidParameterException();
+                    if (dbContext.DbDocItems.Any(item => item.OwnerId == user.Id && item.ParentId == parentId && item.Name == name))
+                        throw new APIException("ERROR_DOCUMENT_NAME_EXISTS", 409);
+                    if ((parentItem.AccessRole ?? "") != (markdownAccessRole ?? "") ||
+                        AccessRole.IsOwner(parentItem.AccessRole) != markdownEncrypted || (markdownEncrypted && stream.Length < 28))
+                        throw new InvalidParameterException();
+                }
                 DbDocItem docItem = null;
                 if (overwrite)
                 {
@@ -101,6 +118,18 @@ namespace APIServer.Document
                 var ms = new MemoryStream();
                 stream.CopyTo(ms);
                 var size = ms.Length;
+                if (createMarkdown && !markdownEncrypted)
+                {
+                    try
+                    {
+                        if (new UTF8Encoding(false, true).GetString(ms.ToArray()).Length > 1024 * 1024)
+                            throw new FileTooLargeException();
+                    }
+                    catch (DecoderFallbackException)
+                    {
+                        throw new InvalidParameterException();
+                    }
+                }
                 if (sum + size > user.StorageQuota)
                 {
                     throw new StorageQuotaExceededException();
@@ -127,6 +156,7 @@ namespace APIServer.Document
                     parentItem.Children += 1;
                 }
                 dbContext.SaveChanges();
+                transaction?.Commit();
                 return ConvertToItemModel(docItem);
             }
             return null;
@@ -249,29 +279,38 @@ namespace APIServer.Document
 
         public bool UpdateMarkdown(IPwdManService pwdManService, string authenticationToken, long id, string markdown)
         {
+            return ReplaceMarkdown(pwdManService, authenticationToken, id, Encoding.UTF8.GetBytes(markdown), false);
+        }
+
+        public bool UpdateEncryptedMarkdown(IPwdManService pwdManService, string authenticationToken, long id, Stream stream)
+        {
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            if (buffer.Length < 28) throw new InvalidParameterException();
+            if (buffer.Length > 4 * 1024 * 1024 + 28) throw new FileTooLargeException();
+            return ReplaceMarkdown(pwdManService, authenticationToken, id, buffer.ToArray(), true);
+        }
+
+        private bool ReplaceMarkdown(IPwdManService pwdManService, string authenticationToken, long id, byte[] bytes, bool encrypted)
+        {
             logger.LogDebug("Update markdown for item ID {id}...", id);
             var user = pwdManService.GetUserFromToken(authenticationToken);
-            if (!pwdManService.HasRole(user, "usermanager"))
-            {
-                throw new AccessDeniedPermissionException();
-            }
             var dbContext = pwdManService.GetDbContext();
             var docItem = dbContext.DbDocItems.
                 Include(item => item.Content).
                 SingleOrDefault(item => item.OwnerId == user.Id && item.Id == id);
-            if (docItem == null || docItem.Type != DbDocItemType.Item || !docItem.Name.EndsWith(".md"))
+            if (docItem == null || docItem.Type != DbDocItemType.Item || docItem.Content == null ||
+                !docItem.Name.EndsWith(".md", StringComparison.Ordinal) || AccessRole.IsOwner(docItem.AccessRole) != encrypted)
             {
                 throw new InvalidParameterException();
             }
             var sum = dbContext.DbDocItems.Where(item => item.Type == DbDocItemType.Item && item.OwnerId == user.Id).Sum(item => item.Size);
             sum -= docItem.Size;
-            var bytes = Encoding.UTF8.GetBytes(markdown);
-            var size = bytes.Length;
-            if (sum + size > user.StorageQuota)
+            if (sum + bytes.Length > user.StorageQuota)
             {
                 throw new StorageQuotaExceededException();
             }
-            docItem.Size = size;
+            docItem.Size = bytes.Length;
             docItem.Content.Data = bytes;
             dbContext.SaveChanges();
             memoryCache.Remove($"markdown-{id}");

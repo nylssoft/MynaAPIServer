@@ -30,11 +30,13 @@ namespace APIServer.Document
 
         int DeleteItems(IPwdManService pwdManService, string authenticationToken, long parentId, List<long> delIds);
 
-        ItemModel UploadDocument(IPwdManService pwdManService, string authenticationToken, long parentId, string name, Stream stream, bool overwrite);
+        ItemModel UploadDocument(IPwdManService pwdManService, string authenticationToken, long parentId, string name, Stream stream, bool overwrite, bool createMarkdown, bool markdownEncrypted, string markdownAccessRole);
 
         DownloadResult DownloadDocument(IPwdManService pwdManService, string authenticationToken, long id);
 
         bool UpdateMarkdown(IPwdManService pwdManService, string authenticationToken, long id, string markdown);
+
+        bool UpdateEncryptedMarkdown(IPwdManService pwdManService, string authenticationToken, long id, Stream stream);
 
         ItemModel AddFolder(IPwdManService pwdManService, string authenticationToken, long parentId, string name);
 
