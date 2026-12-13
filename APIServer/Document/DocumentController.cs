@@ -94,13 +94,34 @@ namespace APIServer.Document
         [Route("api/document/upload/{id}")]
         public IActionResult UploadDocument(long id, [FromForm(Name = "document-file")] IFormFile formFile, [FromForm(Name = "overwrite")] bool overwrite)
         {
+            return UploadDocumentCore(id, formFile, overwrite, false, false, null);
+        }
+
+        [HttpPost]
+        [Route("api/document/create-markdown/{id}")]
+        public IActionResult CreateMarkdown(long id, [FromForm(Name = "document-file")] IFormFile formFile, [FromForm(Name = "markdown-encrypted")] bool markdownEncrypted, [FromForm(Name = "markdown-access-role")] string markdownAccessRole)
+        {
+            return UploadDocumentCore(id, formFile, false, true, markdownEncrypted, markdownAccessRole);
+        }
+
+        private IActionResult UploadDocumentCore(long id, IFormFile formFile, bool overwrite, bool createMarkdown, bool markdownEncrypted, string markdownAccessRole)
+        {
             if (formFile == null) throw new MissingParameterException();
             if (string.IsNullOrEmpty(formFile.FileName)) throw new MissingParameterException();
             if (formFile.Length > Limits.MAX_DOCUMENT_UPLOAD) throw new FileTooLargeException();
-            if (formFile.Length <= 0) throw new InvalidParameterException();
+            if (formFile.Length <= 0 && !createMarkdown) throw new InvalidParameterException();
+            if (createMarkdown && (overwrite || !ValidMarkdownName(formFile.FileName))) throw new InvalidParameterException();
+            if (createMarkdown && formFile.Length > 4 * 1024 * 1024 + 28) throw new FileTooLargeException();
             if (formFile.FileName?.Trim().Length > Limits.MAX_DOCUMENT_TITLE) throw new InputValueTooLargeException();
             using var stream = formFile.OpenReadStream();
-            return new JsonResult(DocumentService.UploadDocument(PwdManService, GetToken(), id, formFile.FileName, stream, overwrite));
+            return new JsonResult(DocumentService.UploadDocument(PwdManService, GetToken(), id, formFile.FileName, stream, overwrite, createMarkdown, markdownEncrypted, markdownAccessRole));
+        }
+
+        private static bool ValidMarkdownName(string name)
+        {
+            name = name.Trim();
+            return name.Length > 3 && name.Substring(0, name.Length - 3).Trim().Length > 0 && name.EndsWith(".md", System.StringComparison.Ordinal) &&
+                name.IndexOfAny(new[] { '/', '\\' }) < 0 && !System.Linq.Enumerable.Any(name, char.IsControl);
         }
 
         [HttpPut]
@@ -110,6 +131,17 @@ namespace APIServer.Document
             if (markdown == null) throw new MissingParameterException();
             if (markdown.Length > 1024 * 1024) throw new FileTooLargeException();
             return new JsonResult(DocumentService.UpdateMarkdown(PwdManService, GetToken(), id, markdown));
+        }
+
+        [HttpPut]
+        [Route("api/document/updatemarkdown-encrypted/{id}")]
+        public IActionResult UpdateEncryptedMarkdown(long id, [FromForm(Name = "document-file")] IFormFile formFile)
+        {
+            if (formFile == null) throw new MissingParameterException();
+            if (formFile.Length < 28) throw new InvalidParameterException();
+            if (formFile.Length > 4 * 1024 * 1024 + 28) throw new FileTooLargeException();
+            using var stream = formFile.OpenReadStream();
+            return new JsonResult(DocumentService.UpdateEncryptedMarkdown(PwdManService, GetToken(), id, stream));
         }
 
         [HttpGet]
