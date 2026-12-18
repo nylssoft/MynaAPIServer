@@ -68,6 +68,9 @@ namespace APIServer.PwdMan
 
         private readonly IMemoryCache memoryCache = memoryCache;
 
+        private static readonly PasswordHasher<string> PasswordHasher = new();
+        private static readonly string DummyPasswordHash = PasswordHasher.HashPassword("unknown-user", "not-a-real-password");
+
         private const string LegacyProfilePhotoMigrationSettingKey = "pwdman-legacy-profile-photo-migration-v1";
 
         // --- reset password
@@ -83,24 +86,30 @@ namespace APIServer.PwdMan
             }
             email = email.ToLowerInvariant();
             var dbContext = GetDbContext();
-            var user = dbContext.DbUsers.SingleOrDefault((u) => u.Email == email);
-            if (user == null)
-            {
-                throw new InvalidEmailAddressException();
-            }
-            if (!user.AllowResetPassword)
-            {
-                throw new ResetPasswordNotAllowedException();
-            }
-            var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
             var lastRequestedUtc = dbContext.DbResetPasswords.Where((r) => r.IpAddress == ipAddress).Max<DbResetPassword, DateTime?>((r) => r.RequestedUtc);
             if (lastRequestedUtc != null)
             {
                 int min = Convert.ToInt32((DateTime.UtcNow - lastRequestedUtc.Value).TotalMinutes);
                 if (min < opt.ResetPasswordTokenExpireMinutes)
                 {
-                    throw new ResetPasswordLockedException(opt.ResetPasswordTokenExpireMinutes - min);
+                    logger.LogDebug("Password reset request was throttled for IP address {ipAddress}.", ipAddress);
+                    return;
                 }
+            }
+            var user = dbContext.DbUsers.SingleOrDefault((u) => u.Email == email);
+            if (user == null || !user.AllowResetPassword)
+            {
+                logger.LogDebug("Password reset request is not applicable for email address {email}.", email);
+                return;
+            }
+            try
+            {
+                CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            }
+            catch (AccountLockedException)
+            {
+                logger.LogDebug("Password reset request was suppressed for a locked account.");
+                return;
             }
             var pwdgen = new PwdGen
             {
@@ -144,23 +153,27 @@ namespace APIServer.PwdMan
             var user = dbContext.DbUsers.SingleOrDefault((u) => u.Email == email);
             if (user == null)
             {
-                throw new InvalidEmailAddressException();
+                throw new InvalidSecurityCodeException();
             }
             var resetpwd = dbContext.DbResetPasswords.SingleOrDefault((r) => r.Email == email);
             if (resetpwd == null || !user.AllowResetPassword)
             {
-                throw new ResetPasswordNotAllowedException();
+                throw new InvalidSecurityCodeException();
             }
             var opt = GetOptions();
-            var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            DbLoginIpAddress loginIpAddress;
+            try
+            {
+                loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            }
+            catch (AccountLockedException)
+            {
+                throw new InvalidSecurityCodeException();
+            }
             if (resetpwd.Token != resetPasswordModel.Token)
             {
                 loginIpAddress.Failed += 1;
                 dbContext.SaveChanges();
-                if (loginIpAddress.Failed >= opt.MaxLoginTryCount)
-                {
-                    throw new InvalidSecurityCodeAndLockedException();
-                }
                 throw new InvalidSecurityCodeException();
             }
             var diff = (DateTime.UtcNow - resetpwd.RequestedUtc).TotalMinutes;
@@ -1281,6 +1294,10 @@ namespace APIServer.PwdMan
                 return await VerifyPasskeyAndSignInAsync(authentication, assertion, challenge.Options, party.Fido,
                     challenge.RelyingPartyId, ipAddress, locale, cancellationToken);
             }
+            catch (AccountLockedException)
+            {
+                throw new InvalidPasskeyAuthenticationException();
+            }
             catch (DbUpdateConcurrencyException ex)
             {
                 logger.LogWarning("Passkey authentication conflicted with an account change: {Error}", ex.Message);
@@ -1345,7 +1362,7 @@ namespace APIServer.PwdMan
                 throw new InvalidPasskeyAuthenticationException();
             }
 
-            if (!user.LoginEnabled) throw new AccountLoginDisabledException();
+            if (!user.LoginEnabled) throw new InvalidPasskeyAuthenticationException();
             var opt = GetOptions();
             var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
             var now = DateTime.UtcNow;
@@ -1381,29 +1398,35 @@ namespace APIServer.PwdMan
             var user = GetDbUserByName(authentication.Username);
             if (user == null)
             {
-                throw new InvalidUsernameException();
+                PasswordHasher.VerifyHashedPassword("unknown-user", DummyPasswordHash, authentication.Password);
+                throw new InvalidCredentialsException();
             }
             if (!user.LoginEnabled)
             {
-                throw new AccountLoginDisabledException();
+                PasswordHasher.VerifyHashedPassword(user.Name, user.PasswordHash, authentication.Password);
+                throw new InvalidCredentialsException();
             }
             var dbContext = GetDbContext();
-            var loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
-            var hasher = new PasswordHasher<string>();
-            var verifyResult = hasher.VerifyHashedPassword(user.Name, user.PasswordHash, authentication.Password);
+            DbLoginIpAddress loginIpAddress;
+            try
+            {
+                loginIpAddress = CheckLoginIpAddress(dbContext, user, ipAddress, opt);
+            }
+            catch (AccountLockedException)
+            {
+                PasswordHasher.VerifyHashedPassword(user.Name, user.PasswordHash, authentication.Password);
+                throw new InvalidCredentialsException();
+            }
+            var verifyResult = PasswordHasher.VerifyHashedPassword(user.Name, user.PasswordHash, authentication.Password);
             if (verifyResult == PasswordVerificationResult.Failed)
             {
                 loginIpAddress.Failed += 1;
                 dbContext.SaveChanges();
-                if (loginIpAddress.Failed >= opt.MaxLoginTryCount)
-                {
-                    throw new UnauthorizedAndLockedException();
-                }
-                throw new UnauthorizedException();
+                throw new InvalidCredentialsException();
             }
             else if (verifyResult == PasswordVerificationResult.SuccessRehashNeeded)
             {
-                user.PasswordHash = hasher.HashPassword(user.Name, authentication.Password);
+                user.PasswordHash = PasswordHasher.HashPassword(user.Name, authentication.Password);
             }
             // migration scenario, disable 2FA if TOTPKey is missing
             if (user.Requires2FA && string.IsNullOrEmpty(user.TOTPKey))

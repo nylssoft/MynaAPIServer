@@ -19,6 +19,8 @@ Account endpoints are under `/api/pwdman`. Authenticated requests send the login
 
 The registration request must be approved before profile creation. Registration and reset requests may require a Friendly Captcha response; see the [Friendly Captcha guide](friendly-captcha.md). The login response supplies the token used by authenticated endpoints. If 2FA is enabled, complete the second-factor step before using account APIs.
 
+A failed username/password sign-in returns the same `ERROR_INVALID_CREDENTIALS` (401) response for an unknown username, incorrect password, disabled login, or active lockout. Passkey assertion failures and disabled or locked accounts return `ERROR_INVALID_PASSKEY_AUTHENTICATION` (401). Password-reset requests return success for valid email syntax whether or not an eligible account exists, and also when throttled; an email is sent only when a reset can be issued. Reset completion uses the same invalid-security-code response for an unknown email, missing or ineligible reset request, lockout, and incorrect code. These neutral responses avoid revealing account state in API errors.
+
 A successful password reset revokes existing login and long-lived tokens, including pending TOTP login tokens, while preserving passkeys and TOTP settings. Log in again using the new password and TOTP if configured, or use an existing passkey. A concurrent account security change can return `ERROR_ACCOUNT_SECURITY_CONFLICT` (409); retry the operation.
 
 The session-version database migration must be applied before using these revocation features. Previously issued tokens remain valid until they expire or the account's sessions are revoked.
