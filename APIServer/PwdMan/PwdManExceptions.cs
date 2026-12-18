@@ -43,6 +43,14 @@ namespace APIServer.PwdMan
         }
     }
 
+    public class InvalidCredentialsException : APIException
+    {
+        public InvalidCredentialsException() :
+            base("ERROR_INVALID_CREDENTIALS", 401)
+        {
+        }
+    }
+
     public class UnauthorizedAndLockedException : APIException
     {
         public UnauthorizedAndLockedException() :
