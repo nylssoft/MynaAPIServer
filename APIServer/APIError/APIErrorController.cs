@@ -34,6 +34,11 @@ namespace APIServer.APIError
         public IActionResult Error()
         {
             var context = HttpContext.Features.Get<IExceptionHandlerFeature>();
+            if (context == null)
+            {
+                return NotFound();
+            }
+
             if (context.Error is APIException)
             {
                 int statusCode = (context.Error as APIException).StatusCode;
@@ -42,7 +47,7 @@ namespace APIServer.APIError
                     title: context.Error.Message,
                     statusCode: statusCode);
             }
-            logger.LogWarning("Server error occured: {message}.", context.Error.Message);
+            logger.LogWarning(context.Error, "Server error occurred: {message}", context.Error.Message);
             return Problem(title: "ERROR_UNEXPECTED", statusCode: 500);
         }
     }
