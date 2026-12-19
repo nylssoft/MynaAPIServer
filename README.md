@@ -127,7 +127,7 @@ Use the .NET 10 SDK to publish the API for Linux x64 from the repository root:
 dotnet publish -c Release -r linux-x64 -p:PublishProfile=APIServer/Properties/PublishProfiles/FolderProfile.pubxml
 ```
 
-The [publish profile](APIServer/Properties/PublishProfiles/FolderProfile.pubxml) produces a framework-dependent build in `APIServer/bin/Release/net10.0/linux-x64/publish`. It excludes `appsettings.json` and `appsettings.Development.json`; supply deployment configuration and secrets separately. Install the ASP.NET Core 10 runtime on the target host and serve the API over HTTPS. Build and host the clients separately, and configure routing for the API, translations, and server-hosted assets they use.
+The [publish profile](APIServer/Properties/PublishProfiles/FolderProfile.pubxml) produces a framework-dependent build in `APIServer/bin/Release/net10.0/linux-x64/publish`. It excludes `appsettings.json`, `appsettings.Development.json`, `sampledata`, and sample images; supply deployment configuration and content separately. Configure Markdown and slideshow paths to deployment-owned files, and deploy any images those files reference. Install the ASP.NET Core 10 runtime on the target host and serve the API over HTTPS. Build and host the clients separately, and configure routing for the API, translations, and server-hosted assets they use.
 
 The same build is available through **Actions > Build Myna API Server > Run workflow**. The [workflow](.github/workflows/build.yml) publishes the Linux x64 output as the `build-<run number>` artifact.
 
