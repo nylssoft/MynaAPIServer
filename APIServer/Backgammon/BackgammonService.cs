@@ -15,7 +15,6 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-using APIServer.APIError;
 using APIServer.Backgammon.Core;
 using APIServer.Backgammon.Model;
 using APIServer.Extensions;
@@ -26,8 +25,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using System.Threading.Tasks;
-using System.Threading;
 
 namespace APIServer.Backgammon
 {
@@ -45,8 +42,6 @@ namespace APIServer.Backgammon
 
         private readonly ILogger logger;
 
-        private int pollCounter;
-
         public BackgammonService(IConfiguration configuration, ILogger<BackgammonService> logger)
         {
             Configuration = configuration;
@@ -54,34 +49,6 @@ namespace APIServer.Backgammon
         }
 
         // --- without authentication
-
-        public long GetLongPollState(long clientState)
-        {
-            int newval = Interlocked.Increment(ref pollCounter);
-            try
-            {
-                if (newval > 100)
-                {
-                    throw new APIException("Too many requests.", 409);
-                }
-                long state;
-                var start = DateTime.Now;
-                do
-                {
-                    state = GetState();
-                    if (clientState != state)
-                    {
-                        break;
-                    }
-                    Task.Delay(1000).Wait();
-                } while ((DateTime.Now - start).TotalSeconds < 45);
-                return state;
-            }
-            finally
-            {
-                Interlocked.Decrement(ref pollCounter);
-            }
-        }
 
         public long GetState()
         {
@@ -138,23 +105,14 @@ namespace APIServer.Backgammon
                         && userTickets.Count < 2
                         && username.Trim().Length > 0)
                 {
-                    // only lower chars and digits except 0 and o
-                    var pwdgen = new PasswordGenerator.PwdGen()
-                    {
-                        Symbols = "",
-                        UpperCharacters = "",
-                        LowerCharacters = "abcdefghijklmnpqrstuvwxyz",
-                        Digits = "123456789",
-                        Length = 6
-                    };
-                    var ticket = pwdgen.Generate();
+                    var ticket = GameTicket.GenerateUnique(userTickets);
                     var ctx = new Context
                     {
                         Name = username,
                         Created = DateTime.Now,
                         LastAccess = DateTime.Now
                     };
-                    userTickets[ticket] = ctx;
+                    userTickets.Add(ticket, ctx);
                     stateChanged = DateTime.UtcNow;
                     ret.Ticket = ticket;
                 }
@@ -602,7 +560,7 @@ namespace APIServer.Backgammon
 
         private static BackgammonBoard GetBoard(string state)
         {
-            return new BackgammonBoard(JsonSerializer.Deserialize<InternalState>(state.Decompress()));
+            return new BackgammonBoard(state.DeserializeGameState<InternalState>());
         }
 
         private static string GetInternalState(BackgammonBoard b)

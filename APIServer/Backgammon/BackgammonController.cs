@@ -18,6 +18,7 @@
 using APIServer.Backgammon.Model;
 using APIServer.PwdMan;
 using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
 
 namespace APIServer.Backgammon
 {
@@ -38,9 +39,9 @@ namespace APIServer.Backgammon
 
         [HttpGet]
         [Route("api/backgammon/longpollstate/{clientState}")]
-        public IActionResult GetLongPollState(long clientState)
+        public Task<IActionResult> GetLongPollState(long clientState, [FromServices] GameLongPoll longPoll)
         {
-            return new JsonResult(BackgammonService.GetLongPollState(clientState));
+            return longPoll.PollAsync(HttpContext, GameKind.Backgammon, clientState, BackgammonService.GetState, state => state);
         }
 
         [HttpGet]
@@ -52,6 +53,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/login")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Login([FromBody] string username)
         {
             if (username?.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
@@ -62,6 +64,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/model")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GetModel([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName)) return null;
@@ -71,6 +74,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/movetree")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GetMoveTree([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName)) return null;
@@ -80,6 +84,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/roll")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult Roll([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;
@@ -88,6 +93,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/move")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult Move([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;
@@ -96,6 +102,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/skip")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult Skip([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;
@@ -104,6 +111,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/giveup")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GiveUp([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;

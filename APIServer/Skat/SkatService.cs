@@ -15,7 +15,6 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-using APIServer.APIError;
 using APIServer.Database;
 using APIServer.Extensions;
 using APIServer.PwdMan;
@@ -29,7 +28,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace APIServer.Skat
 {
@@ -53,8 +51,6 @@ namespace APIServer.Skat
 
         private DateTime lastCardPlayed;
 
-        private int pollCounter;
-
         public SkatService(IConfiguration configuration, ILogger<SkatService> logger)
         {
             Configuration = configuration;
@@ -62,34 +58,6 @@ namespace APIServer.Skat
         }
 
         // --- without authentication
-
-        public long GetLongPollState(long clientState)
-        {
-            int newval = Interlocked.Increment(ref pollCounter);
-            try
-            {
-                if (newval > 100)
-                {
-                    throw new APIException("Too many requests.", 409);
-                }
-                long state;
-                var start = DateTime.Now;
-                do
-                {
-                    state = GetState();
-                    if (clientState != state)
-                    {
-                        break;
-                    }
-                    Task.Delay(1000).Wait();
-                } while ((DateTime.Now - start).TotalSeconds < 45);
-                return state;
-            }
-            finally
-            {
-                Interlocked.Decrement(ref pollCounter);
-            }
-        }
 
         public long GetState()
         {
@@ -178,23 +146,14 @@ namespace APIServer.Skat
                     && username.Trim().Length > 0 &&
                     (allowedUsers == null || allowedUsers.Contains(username.ToLowerInvariant())))
                 {
-                    // only lower chars and digits except 0 and o
-                    var pwdgen = new PasswordGenerator.PwdGen()
-                    {
-                        Symbols = "",
-                        UpperCharacters = "",
-                        LowerCharacters = "abcdefghijklmnpqrstuvwxyz",
-                        Digits = "123456789",
-                        Length = 6
-                    };
-                    var ticket = pwdgen.Generate();
+                    var ticket = GameTicket.GenerateUnique(userTickets);
                     var ctx = new Context
                     {
                         Name = username,
                         Created = DateTime.Now,
                         LastAccess = DateTime.Now
                     };
-                    userTickets[ticket] = ctx;
+                    userTickets.Add(ticket, ctx);
                     stateChanged = DateTime.UtcNow;
                     ret.Ticket = ticket;
                     UpdateNextReservation(pwdManService);
@@ -994,7 +953,7 @@ namespace APIServer.Skat
                 var ret = new List<string>();
                 foreach (var t in userTickets)
                 {
-                    ret.Add($"[{t.Key}] => {t.Value.Name} / {t.Value.Created} / {t.Value.LastAccess}");
+                    ret.Add($"{t.Value.Name} / {t.Value.Created} / {t.Value.LastAccess}");
                 }
                 return ret;
             }
@@ -1446,7 +1405,7 @@ namespace APIServer.Skat
 
         private static SkatTable GetSkatTableFromState(string state)
         {
-            var t = new SkatTable(JsonSerializer.Deserialize<InternalState>(state.Decompress()));
+            var t = new SkatTable(state.DeserializeGameState<InternalState>());
             // use same instances for Player objects
             if (t.CurrentPlayer != null)
             {

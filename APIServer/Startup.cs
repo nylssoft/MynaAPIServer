@@ -79,6 +79,7 @@ namespace APIServer
                 .RemoveAllLoggers();
             // singletons
             services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<GameLongPoll>();
             services.AddSingleton<PasskeyRegistrationStore>();
             services.AddSingleton<PasskeyAuthenticationStore>();
             services.AddSingleton<WeatherCache>();

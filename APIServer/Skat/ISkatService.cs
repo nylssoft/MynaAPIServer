@@ -25,8 +25,6 @@ namespace APIServer.Skat
     {
         // --- without authentication
 
-        long GetLongPollState(long clientState);
-
         long GetState();
 
         LoginModel Login(IPwdManService pwdManService, string authenticationToken, string username);

@@ -33,6 +33,9 @@ namespace APIServer
         public const int MAX_PASSWORD = 100;
         public const int MAX_ROLE_NAME = 32;
         public const int MAX_PWDMAN_CONTENT = 1024 * 1024 * 10; // hex encoded string
+        public const int MAX_GAME_STATE_ENCODED = 2 * 1024 * 1024;
+        public const int MAX_GAME_STATE_DECOMPRESSED = 8 * 1024 * 1024;
+        public const int MAX_GAME_REQUEST_BODY = 3 * 1024 * 1024;
         public const int MAX_DOCUMENT_UPLOAD = 1024 * 1024 * 20; // upload at most 20 MB
         public const int MAX_DOCUMENT_TITLE = 300;
         public const int MAX_CONTACTS_CONTENT = 1024 * 1024 * 10; // hex encoded string

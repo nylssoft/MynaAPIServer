@@ -18,6 +18,7 @@
 using APIServer.Chess.Model;
 using APIServer.PwdMan;
 using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
 
 namespace APIServer.Chess
 {
@@ -38,9 +39,9 @@ namespace APIServer.Chess
 
         [HttpGet]
         [Route("api/chess/longpollstate/{clientState}")]
-        public IActionResult GetLongPollState(long clientState)
+        public Task<IActionResult> GetLongPollState(long clientState, [FromServices] GameLongPoll longPoll)
         {
-            return new JsonResult(ChessService.GetLongPollState(clientState));
+            return longPoll.PollAsync(HttpContext, GameKind.Chess, clientState, ChessService.GetState, state => state.State);
         }
 
         [HttpGet]
@@ -52,6 +53,7 @@ namespace APIServer.Chess
 
         [HttpPost]
         [Route("api/chess/login")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Login([FromBody] string username)
         {
             if (username?.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
