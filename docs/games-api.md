@@ -12,6 +12,8 @@ Each game exposes its own login/logout and request/response models. A game's ses
 
 Game sessions are held in server memory. Restarting the server clears active games and invalidates their tickets, so players must log in again. Existing game inactivity timeouts and logout behavior continue to apply; account logout does not itself revoke a game ticket.
 
+Long polls check for a changed state once per second and return after up to 45 seconds if it does not change. Each server process allows 100 concurrent polls per game and 10 per client IP per game; excess requests return HTTP 429 with `Retry-After: 5`. Disconnected requests release their slots. Configure forwarded headers to trust only the actual proxy so the limit uses the real client IP; clients behind the same public IP share their allowance. These in-memory limits are per process, not shared across instances.
+
 The stateless Skat and Backgammon computer-game APIs accept at most 2 MiB of base64-encoded state and 8 MiB after gzip decompression; their request bodies are limited to 3 MiB. State that exceeds a limit or cannot be decoded and parsed is rejected. These limits do not validate the game-state rules or prevent tampering. Skat state includes game history, so very long sessions may eventually reach a limit; start a new session if that happens. Server-generated state is subject to the same limits and is not returned if it could not be accepted on the next request.
 
 Clients should use the existing bundled game client as the authoritative example for session handshakes, action payloads, and long-poll state handling. Game routes are implementation-specific and are not a stable third-party API contract; inspect the matching controller and model classes before building an independent client.

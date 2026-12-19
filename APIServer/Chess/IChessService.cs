@@ -24,8 +24,6 @@ namespace APIServer.Chess
     {
         // --- without authentication
 
-        StateModel GetLongPollState(long clientState);
-
         StateModel GetState();
 
         LoginModel Login(IPwdManService pwdManService, string authenticationToken, string username);

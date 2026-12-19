@@ -20,6 +20,7 @@ using APIServer.Skat.Model;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace APIServer.Skat
 {
@@ -40,9 +41,9 @@ namespace APIServer.Skat
 
         [HttpGet]
         [Route("api/skat/longpollstate/{clientState}")]
-        public IActionResult GetLongPollState(long clientState)
+        public Task<IActionResult> GetLongPollState(long clientState, [FromServices] GameLongPoll longPoll)
         {
-            return new JsonResult(SkatService.GetLongPollState(clientState));
+            return longPoll.PollAsync(HttpContext, GameKind.Skat, clientState, SkatService.GetState, state => state);
         }
 
         [HttpGet]

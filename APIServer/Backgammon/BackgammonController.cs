@@ -18,6 +18,7 @@
 using APIServer.Backgammon.Model;
 using APIServer.PwdMan;
 using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
 
 namespace APIServer.Backgammon
 {
@@ -38,9 +39,9 @@ namespace APIServer.Backgammon
 
         [HttpGet]
         [Route("api/backgammon/longpollstate/{clientState}")]
-        public IActionResult GetLongPollState(long clientState)
+        public Task<IActionResult> GetLongPollState(long clientState, [FromServices] GameLongPoll longPoll)
         {
-            return new JsonResult(BackgammonService.GetLongPollState(clientState));
+            return longPoll.PollAsync(HttpContext, GameKind.Backgammon, clientState, BackgammonService.GetState, state => state);
         }
 
         [HttpGet]
