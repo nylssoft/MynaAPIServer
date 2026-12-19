@@ -1437,7 +1437,7 @@ namespace APIServer.Skat
 
         private static SkatTable GetSkatTableFromState(string state)
         {
-            var t = new SkatTable(JsonSerializer.Deserialize<InternalState>(state.Decompress()));
+            var t = new SkatTable(state.DeserializeGameState<InternalState>());
             // use same instances for Player objects
             if (t.CurrentPlayer != null)
             {

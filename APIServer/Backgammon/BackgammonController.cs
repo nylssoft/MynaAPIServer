@@ -63,6 +63,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/model")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GetModel([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName)) return null;
@@ -72,6 +73,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/movetree")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GetMoveTree([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName)) return null;
@@ -81,6 +83,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/roll")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult Roll([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;
@@ -89,6 +92,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/move")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult Move([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;
@@ -97,6 +101,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/skip")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult Skip([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;
@@ -105,6 +110,7 @@ namespace APIServer.Backgammon
 
         [HttpPost]
         [Route("api/backgammon/computer/giveup")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GiveUp([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.State)) return null;

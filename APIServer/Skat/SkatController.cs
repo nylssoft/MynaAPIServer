@@ -65,6 +65,7 @@ namespace APIServer.Skat
 
         [HttpPost]
         [Route("api/skat/computer/model")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GetComputerSkatModel([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.CurrentPlayerName)) throw new MissingParameterException();
@@ -72,96 +73,95 @@ namespace APIServer.Skat
             if (request.CurrentPlayerName?.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
             if (request.ComputerPlayerName1?.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
             if (request.ComputerPlayerName2?.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState?.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.GetComputerSkatModel(request.CurrentPlayerName, request.InternalState, request.ComputerPlayerName1, request.ComputerPlayerName2));
         }
 
         [HttpPost]
         [Route("api/skat/computer/game")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult SetComputerGame([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName) || request.GameModel == null) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.SetComputerGame(request.CurrentPlayerName, request.InternalState, request.GameModel));
         }
 
         [HttpPost]
         [Route("api/skat/computer/gameoption")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult SetComputerGameOption([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName) || request.GameOptionModel == null) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.SetComputerGameOption(request.CurrentPlayerName, request.InternalState, request.GameOptionModel));
         }
 
         [HttpPost]
         [Route("api/skat/computer/bid")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult PerformComputerBidAction([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.Action)) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             bool passComputerPlayers = request.IsHumanPlayer && (request.Action == "PassBid" || request.Action == "PassHold");
             return new JsonResult(SkatService.PerformComputerBidAction(request.CurrentPlayerName, request.InternalState, request.Action, passComputerPlayers));
         }
 
         [HttpPost]
         [Route("api/skat/computer/pickupskat")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult PickupComputerSkat([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName)) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.PickupComputerSkat(request.CurrentPlayerName, request.InternalState, request.Card));
         }
 
         [HttpPost]
         [Route("api/skat/computer/playcard")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult PlayComputerCard([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName)) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.PlayComputerCard(request.CurrentPlayerName, request.InternalState, request.Card));
         }
 
         [HttpPost]
         [Route("api/skat/computer/collectstitch")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult CollectComputerStitch([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName)) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.CollectComputerStitch(request.CurrentPlayerName, request.InternalState));
         }
 
         [HttpPost]
         [Route("api/skat/computer/newgame")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult StartComputerNewGame([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName)) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.StartComputerNewGame(request.CurrentPlayerName, request.InternalState));
         }
 
         [HttpPost]
         [Route("api/skat/computer/result")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GetComputerResult([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState)) throw new MissingParameterException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.GetComputerResultModel(request.InternalState));
         }
 
         [HttpPost]
         [Route("api/skat/computer/gamehistory")]
+        [RequestSizeLimit(Limits.MAX_GAME_REQUEST_BODY)]
         public IActionResult GetComputerGameHistory([FromBody] ComputerRequest request)
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState)) throw new MissingParameterException();
-            if (request.InternalState.Length > Limits.MAX_PWDMAN_CONTENT) throw new InputValueTooLargeException();
             return new JsonResult(SkatService.GetComputerGameHistoryModel(request.InternalState));
         }
 

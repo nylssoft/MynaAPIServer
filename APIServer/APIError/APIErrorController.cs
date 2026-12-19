@@ -16,6 +16,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
@@ -37,6 +38,12 @@ namespace APIServer.APIError
             if (context == null)
             {
                 return NotFound();
+            }
+
+            if (context.Error is BadHttpRequestException badRequest && badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                logger.LogDebug("Request body exceeds the allowed size.");
+                return Problem(title: "ERROR_FILE_TOO_LARGE", statusCode: StatusCodes.Status413PayloadTooLarge);
             }
 
             if (context.Error is APIException)

@@ -15,32 +15,69 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-using System.IO.Compression;
-using System.IO;
-using System.Text;
+using APIServer.PwdMan;
 using System;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
 
 namespace APIServer.Extensions
 {
     public static class StringExtensions
     {
-        public static string Decompress(this string base64CompressedValue)
+        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
+
+        public static T DeserializeGameState<T>(this string encodedState) where T : class
         {
-            using var source = new MemoryStream(Convert.FromBase64String(base64CompressedValue));
-            using var zipstream = new GZipStream(source, CompressionMode.Decompress);
-            using var dest = new MemoryStream();
-            zipstream.CopyTo(dest);
-            return Encoding.UTF8.GetString(dest.ToArray());
+            if (string.IsNullOrEmpty(encodedState)) throw new MissingParameterException();
+            if (encodedState.Length > Limits.MAX_GAME_STATE_ENCODED) throw new InputValueTooLargeException();
+
+            try
+            {
+                using var source = new MemoryStream(Convert.FromBase64String(encodedState));
+                using var zipstream = new GZipStream(source, CompressionMode.Decompress);
+                using var dest = new MemoryStream();
+                var buffer = new byte[8192];
+                int read;
+                while ((read = zipstream.Read(buffer, 0, Math.Min(buffer.Length, Limits.MAX_GAME_STATE_DECOMPRESSED + 1 - (int)dest.Length))) > 0)
+                {
+                    if (dest.Length + read > Limits.MAX_GAME_STATE_DECOMPRESSED) throw new InputValueTooLargeException();
+                    dest.Write(buffer, 0, read);
+                }
+                var json = StrictUtf8.GetString(dest.GetBuffer(), 0, (int)dest.Length);
+                return JsonSerializer.Deserialize<T>(json) ?? throw new InvalidParameterException();
+            }
+            catch (FormatException)
+            {
+                throw new InvalidParameterException();
+            }
+            catch (InvalidDataException)
+            {
+                throw new InvalidParameterException();
+            }
+            catch (DecoderFallbackException)
+            {
+                throw new InvalidParameterException();
+            }
+            catch (JsonException)
+            {
+                throw new InvalidParameterException();
+            }
         }
 
         public static string Compress(this string value)
         {
+            if (Encoding.UTF8.GetByteCount(value) > Limits.MAX_GAME_STATE_DECOMPRESSED) throw new InputValueTooLargeException();
             using var dest = new MemoryStream();
-            using var zipstream = new GZipStream(dest, CompressionMode.Compress);
-            using var source = new MemoryStream(Encoding.UTF8.GetBytes(value));
-            source.CopyTo(zipstream);
-            zipstream.Close();
-            return Convert.ToBase64String(dest.ToArray());
+            using (var zipstream = new GZipStream(dest, CompressionMode.Compress, leaveOpen: true))
+            using (var source = new MemoryStream(Encoding.UTF8.GetBytes(value)))
+            {
+                source.CopyTo(zipstream);
+            }
+            var encodedState = Convert.ToBase64String(dest.ToArray());
+            if (encodedState.Length > Limits.MAX_GAME_STATE_ENCODED) throw new InputValueTooLargeException();
+            return encodedState;
         }
     }
 }

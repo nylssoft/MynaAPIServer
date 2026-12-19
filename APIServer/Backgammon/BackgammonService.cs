@@ -593,7 +593,7 @@ namespace APIServer.Backgammon
 
         private static BackgammonBoard GetBoard(string state)
         {
-            return new BackgammonBoard(JsonSerializer.Deserialize<InternalState>(state.Decompress()));
+            return new BackgammonBoard(state.DeserializeGameState<InternalState>());
         }
 
         private static string GetInternalState(BackgammonBoard b)
