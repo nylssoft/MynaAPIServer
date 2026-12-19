@@ -118,6 +118,7 @@ namespace APIServer
 
             var provider = new FileExtensionContentTypeProvider();
             provider.Mappings[".apk"] = "application/vnd.android.package-archive";
+            app.UseDefaultFiles();
             app.UseStaticFiles(new StaticFileOptions
             {
                 ContentTypeProvider = provider
