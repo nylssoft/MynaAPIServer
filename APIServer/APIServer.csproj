@@ -7,9 +7,6 @@
     <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <_ContentIncludedByDefault Remove="package.json" />
-  </ItemGroup>
-  <ItemGroup>
     <Content Include="New-AppSettings.ps1">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

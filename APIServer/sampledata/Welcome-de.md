@@ -1,30 +1,25 @@
-# Startseite
+# Willkommen
 
-## Willkommen
+## Willkommen im Portal
 
-Dies ist eine Vorlage für eine Startseite.
-Die Seite [Beispiele](/view?page=example) beschreibt, wie Seiten und der Portal - Server konfiguriert werden können.
+Dies ist eine Beispiel-Startseite des MynaAPIServer. Ersetze sie durch Inhalte für deine eigene Installation. Das Portal zeigt die in den Einstellungen gewählte Sprache an.
 
-## Wähle eine andere Sprache
+[Markdown-Beispiel ansehen](/desktop/?page=example) oder [Portal öffnen](/desktop/).
 
-[Englisch](/view?page=welcome&locale=en-US)
+## Spiele
 
-## Verweise
+Diese Links setzen voraus, dass die separaten Spiele unter derselben Adresse bereitgestellt werden:
 
-### Spiele
+- [Arkanoid](/arkanoid/)
+- [Backgammon](/backgammon/)
+- [Schach](/chess/)
+- [Skat](/skat/)
+- [Tetris Arcade](/tetrisarcade/)
+- [Tetris Classic](/tetrisclassic/)
 
-[![Arkanoid](/images/buttons/development-gtk-48.png "Arkanoid")](/arkanoid)
-[![Backgammon](/images/buttons/gnubg-48.png "Backgammon")](/backgammon)
-[![Schach](/images/buttons/gnome-chess-48.png "Schach")](/chess)
-[![Skat](/images/buttons/games-card_game-48.png "Skat")](/skat)
-[![Tetris](/images/buttons/gpe-tetris-48.png "Tetris")](/tetris)
+## Fotos
 
-### Anwendungen
+- [Bildergalerie](/slideshow/)
+- [Bilderrahmen](/photoframe/)
 
-[![Bildergalerie](/images/buttons/internet-mail-7-48.png "Bildergalerie")](/slideshow?shuffle=false)
-[![Dokumente](/images/buttons/gftp-48.png "Dokumente")](/documents)
-[![Kennwörter](/images/buttons/document-decrypt-3-48.png "Kennw&ouml;rter")](/password)
-[![Kontakte](/images/buttons/user-new-3-48.png "Kontakte")](/contacts)
-[![Notizen](/images/buttons/notepad-48.png "Notizen")](/notes)
-[![Tagebuch](/images/buttons/gnome-blog-48.png "Tagebuch")](/diary)
-[![Terminplanungen](/images/buttons/view-calendar-tasks-48.png "Terminplanungen")](/makeadate)
+Bildergalerie und Bilderrahmen sind ebenfalls separate Anwendungen und müssen für diese Links bereitgestellt sein.

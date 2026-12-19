@@ -1,32 +1,25 @@
-$background(/images/sample/heimgartengrat-43.jpg)
+# Welcome
 
-# Start page
+## Welcome to the portal
 
-## Welcome
+This is an example start page served by MynaAPIServer. Replace it with content for your own installation. The portal displays the language selected in its settings.
 
-Template for a start page.
-See [Example](/view?page=example) how to configure pages and the portal server.
+[See the Markdown example](/desktop/?page=example) or [open the portal](/desktop/).
 
-## Switch to another language
+## Games
 
-[German](/view?page=welcome&locale=de-DE)
+These links assume the separate game clients are deployed at the same origin:
 
-## Quick Links
+- [Arkanoid](/arkanoid/)
+- [Backgammon](/backgammon/)
+- [Chess](/chess/)
+- [Skat](/skat/)
+- [Tetris Arcade](/tetrisarcade/)
+- [Tetris Classic](/tetrisclassic/)
 
-### Games
+## Photos
 
-[![Arkanoid](/images/buttons/development-gtk-48.png "Arkanoid")](/arkanoid)
-[![Backgammon](/images/buttons/gnubg-48.png "Backgammon")](/backgammon)
-[![Chess](/images/buttons/gnome-chess-48.png "Chess")](/chess)
-[![Skat](/images/buttons/games-card_game-48.png "Skat")](/skat)
-[![Tetris](/images/buttons/gpe-tetris-48.png "Tetris")](/tetris)
+- [Slideshow](/slideshow/)
+- [Photo frame](/photoframe/)
 
-### Applications
-
-[![Appointments](/images/buttons/view-calendar-tasks-48.png "Appointments")](/makeadate)
-[![Contacts](/images/buttons/user-new-3-48.png "Contacts")](/contacts)
-[![Diary](/images/buttons/gnome-blog-48.png "Diary")](/diary)
-[![Documents](/images/buttons/gftp-48.png "Documents")](/documents)
-[![Notes](/images/buttons/notepad-48.png "Notes")](/notes)
-[![Passwords](/images/buttons/document-decrypt-3-48.png "Passwords")](/password)
-[![Slide show](/images/buttons/internet-mail-7-48.png "Slide Show")](/slideshow?shuffle=false)
+The slideshow and photo frame are also separate applications and must be deployed before these links work.

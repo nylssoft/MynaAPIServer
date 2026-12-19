@@ -1,9 +1,7 @@
 # Help
 
-## Help Page Template
+## About this help page
 
-Template for a help page.
+This is a shared sample help page. Configure a separate Markdown file or document for each application if you want application-specific instructions.
 
-See [Example](/view?page=example) how to provide specific help pages for the game or application.
-
-*Note*: Help pages uses the CSS of the specific game or application. Only basic markdown syntax is supported for help pages.
+See the [Markdown example](/desktop/?page=example) for supported content and configuration. This link requires TsMynaPortal to be deployed at `/desktop/` on the same origin.

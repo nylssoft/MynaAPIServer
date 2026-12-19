@@ -16,7 +16,7 @@ Configure the API under `PwdMan:FriendlyCaptchaConfig`:
 
 `SiteKey` and `VerifyURI` must be supplied through the application's normal configuration mechanism; only `APIKey` has a dedicated environment-variable override. Do not commit the API key. Keep the site key and verification endpoint consistent between the frontend widget and API configuration.
 
-The repository's bundled `/pwdman` UI loads the Friendly Captcha browser SDK from jsDelivr and uses the configured `SiteKey`; the API's CSP permits the SDK and the Friendly Captcha widget frame for that route. If hosting a different frontend or applying a separate Content Security Policy, allow the domains required by the Friendly Captcha SDK/widget according to its current documentation. The widget response is sent as the `captcha` query parameter to the registration and password-reset API requests.
+Configure the separately hosted frontend and its Content Security Policy to allow the domains required by the Friendly Captcha SDK/widget according to its current documentation. The widget response is sent as the `captcha` query parameter to the registration and password-reset API requests.
 
 ## Validation behavior and security caveat
 
