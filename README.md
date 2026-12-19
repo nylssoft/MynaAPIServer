@@ -1,8 +1,14 @@
 # MynaAPIServer
 
-MynaAPIServer is the backend for [stockfleth.eu](https://www.stockfleth.eu/), a private portal for family and friends. It provides account management, data storage, document sharing, appointment polls, and weather forecasts. It also hosts browser games and a bundled legacy site with sample pages.
+MynaAPIServer is the backend for [stockfleth.eu](https://www.stockfleth.eu/), a private portal for family and friends. It provides account management, data storage, document sharing, appointment polls, weather forecasts, and game APIs.
 
-The server runs on Windows, macOS, and Linux using ASP.NET Core on .NET 10, Kestrel, and PostgreSQL. [TsMynaPortal](https://github.com/nylssoft/TsMynaPortal) is the separately built TypeScript web client. This repository contains the server and its bundled web assets, not the current portal client.
+The server runs on Windows, macOS, and Linux using ASP.NET Core on .NET 10, Kestrel, and PostgreSQL. The portal, games, slideshow, and photo frame clients are built and hosted separately.
+
+## Client applications
+
+- Portal: [TsMynaPortal](https://github.com/nylssoft/TsMynaPortal)
+- Games: [TsSkat](https://github.com/nylssoft/TsSkat), [TsBackgammon](https://github.com/nylssoft/TsBackgammon), [TsChess](https://github.com/nylssoft/TsChess), [TsArkanoid](https://github.com/nylssoft/TsArkanoid), [TsTetrisClassic](https://github.com/nylssoft/TsTetrisClassic), and [TsTetrisArcade](https://github.com/nylssoft/TsTetrisArcade)
+- Photos: [TsSlideShow](https://github.com/nylssoft/TsSlideShow) and [TsPhotoFrame](https://github.com/nylssoft/TsPhotoFrame)
 
 ## Features
 
@@ -13,8 +19,8 @@ The server runs on Windows, macOS, and Linux using ASP.NET Core on .NET 10, Kest
 | **Appointments** | Polls with proposed dates and voting links so participants can indicate when they are available. |
 | **Weather** | Authenticated city search, current conditions, 24 hourly forecasts, and seven daily forecasts from Open-Meteo. |
 | **Accounts** | Registration requests and approvals, role management, storage quotas, profile photos, password and passkey sign-in, passkey management, session revocation, two-factor authentication, and optional email notifications. |
-| **Pages and photos** | Localized Markdown pages and slideshows with separate public and family content. |
-| **Games** | [Skat](https://www.stockfleth.eu/skat), [Backgammon](https://www.stockfleth.eu/backgammon), [Chess](https://www.stockfleth.eu/chess), and single-player [Arkanoid](https://www.stockfleth.eu/arkanoid) and [Tetris](https://www.stockfleth.eu/tetris) clones. |
+| **Pages and photos** | Localized Markdown content and photo lists with separate public and family content. |
+| **Games** | APIs for Skat, Backgammon, Chess, and game high scores. |
 
 ### Data protection and sharing
 
@@ -28,7 +34,7 @@ The portal's import and export tools are documented in the [TsMynaPortal README]
 
 ## Run locally
 
-Install the .NET 10 SDK and have a PostgreSQL server available. The included Docker Compose setup is optional. Install Node.js 24 if you need to rebuild the bundled web assets or prepare a publish artifact.
+Install the .NET 10 SDK and have a PostgreSQL server available. The included Docker Compose setup is optional.
 
 ### Start PostgreSQL
 
@@ -86,7 +92,7 @@ dotnet run --project APIServer --launch-profile SkatAPI
 
 The launch profile listens on `http://localhost:5000` and `https://localhost:5001`. If the development HTTPS certificate is missing or untrusted, configure it with `dotnet dev-certs https --trust` where supported. The server attempts to apply EF Core migrations at startup; check the startup log for database connection or migration errors before using account features.
 
-Open [the bundled site](http://localhost:5000/) or check [the version endpoint](http://localhost:5000/api/version). To use the current web client instead, follow the [TsMynaPortal development instructions](https://github.com/nylssoft/TsMynaPortal#development-and-builds); its default dev proxy targets port 5000. Initialize the first administrator in a restricted environment before making a fresh instance publicly reachable. Subsequent accounts use the registration approval workflow.
+Check [the version endpoint](http://localhost:5000/api/version). The index redirects to `/desktop`; configure a reverse proxy or frontend host to serve that route. To run the web client, follow the [TsMynaPortal development instructions](https://github.com/nylssoft/TsMynaPortal#development-and-builds); its default dev proxy targets port 5000. Initialize the first administrator in a restricted environment before making a fresh instance publicly reachable. Subsequent accounts use the registration approval workflow.
 
 ## API and integration guides
 
@@ -106,22 +112,22 @@ Open [the bundled site](http://localhost:5000/) or check [the version endpoint](
 - [Azure Communication Services Email](docs/azure-communication-services-email.md): ACS resource setup, sender configuration, localized templates, secrets, and delivery troubleshooting.
 - [Friendly Captcha](docs/friendly-captcha.md): widget and API configuration, protected account flows, CSP considerations, and the current verification failure behavior.
 
-## Customize the bundled site
+## Configure content
 
-- **Markdown:** Map page IDs to local files or document IDs in the `Markdown` settings. Different languages can use different content. Documents embedded in pages must have the appropriate public or family visibility. See the [example page](APIServer/sampledata/Example.md) and [sample welcome page](APIServer/sampledata/Welcome.md).
+- **Markdown:** Map page IDs to local files or document IDs in `PwdMan:Markdown`. Different languages can use different content. Set appropriate access roles for restricted pages and documents. See the [Markdown example](APIServer/sampledata/Example.md); the included cookie notice is a placeholder for site operators to customize.
 - **Slideshows:** Configure separate JSON lists for [public photos](APIServer/sampledata/public-pictures.json) and [family photos](APIServer/sampledata/family-pictures.json). Entries can include captions and an alternate image for mobile displays.
+
+The server retains images used by its sample content. Separately hosted clients supply their own artwork. Deployments with custom Markdown or photo lists must keep the images those configurations reference. Profile photos are stored in the database; the server no longer migrates legacy photo files automatically. Before upgrading another deployment or deleting its legacy files, verify that its photos have been migrated. Deploy the updated TsMynaPortal before removing the old server-hosted default profile icon from an existing deployment.
 
 ## Build and publish
 
-Use the .NET 10 SDK and Node.js 24. The following commands build the bundled JavaScript and CSS, then publish the API for Linux x64 from the repository root:
+Use the .NET 10 SDK to publish the API for Linux x64 from the repository root:
 
 ```shell
-npm --prefix APIServer ci
-npm --prefix APIServer run build:assets
 dotnet publish -c Release -r linux-x64 -p:PublishProfile=APIServer/Properties/PublishProfiles/FolderProfile.pubxml
 ```
 
-The [publish profile](APIServer/Properties/PublishProfiles/FolderProfile.pubxml) produces a framework-dependent build in `APIServer/bin/Release/net10.0/linux-x64/publish`. It excludes `appsettings.json` and `appsettings.Development.json`; supply deployment configuration and secrets separately. Install the ASP.NET Core 10 runtime on the target host and serve the site over HTTPS. If deploying TsMynaPortal as the main UI, build it separately and configure routing for the API, translations, and server-hosted assets it uses.
+The [publish profile](APIServer/Properties/PublishProfiles/FolderProfile.pubxml) produces a framework-dependent build in `APIServer/bin/Release/net10.0/linux-x64/publish`. It excludes `appsettings.json` and `appsettings.Development.json`; supply deployment configuration and secrets separately. Install the ASP.NET Core 10 runtime on the target host and serve the API over HTTPS. Build and host the clients separately, and configure routing for the API, translations, and server-hosted assets they use.
 
 The same build is available through **Actions > Build Myna API Server > Run workflow**. The [workflow](.github/workflows/build.yml) publishes the Linux x64 output as the `build-<run number>` artifact.
 

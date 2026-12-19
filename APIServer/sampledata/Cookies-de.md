@@ -1,9 +1,7 @@
 # Cookies
 
-## Customize
+## Über diese Seite
 
-Schreibe hier Deinen Cookie - Text!
+Dies ist ein Platzhalter und keine Cookie- oder Datenschutzerklärung. Der Betreiber sollte ihn durch einen Hinweis zu den tatsächlich verwendeten Cookies und Browserspeichern sowie gegebenenfalls zu Einwilligungsmöglichkeiten ersetzen.
 
-Copyright 2020 - 2024 Niels Stockfleth. Alle Rechte vorbehalten.
-
-$backbutton
+Die Anwendungen werden separat bereitgestellt und können unterschiedliche Browserspeicher oder externe Dienste verwenden. Prüfe vor der Veröffentlichung jede Anwendung und ihre Konfiguration.

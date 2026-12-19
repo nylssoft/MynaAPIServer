@@ -1,8 +1,6 @@
 **/*.csproj.user
 **/*.pubxml.user
 **/*.json.user
-**/*.min.css
-**/*.min.js
 .DS_Store
 .vs
 chessengine
@@ -13,8 +11,5 @@ APIServer/obj
 APIServer/temp
 APIServer/Readme.txt
 APIServer/appsettings.Development.json
-APIServer/sampledata/apiserver.db*
-APIServer/wwwroot/webpack/**
 APIServer/wwwroot/images/photoframe/**
-APIServer/wwwroot/images/profiles/**
 APIServer/wwwroot/images/slideshow/**
