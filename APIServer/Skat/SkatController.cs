@@ -104,8 +104,7 @@ namespace APIServer.Skat
         {
             if (request == null || string.IsNullOrEmpty(request.InternalState) || string.IsNullOrEmpty(request.CurrentPlayerName) || string.IsNullOrEmpty(request.Action)) throw new MissingParameterException();
             if (request.CurrentPlayerName.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();
-            bool passComputerPlayers = request.IsHumanPlayer && (request.Action == "PassBid" || request.Action == "PassHold");
-            return new JsonResult(SkatService.PerformComputerBidAction(request.CurrentPlayerName, request.InternalState, request.Action, passComputerPlayers));
+            return new JsonResult(SkatService.PerformComputerBidAction(request.CurrentPlayerName, request.InternalState, request.Action));
         }
 
         [HttpPost]
