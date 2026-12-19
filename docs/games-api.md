@@ -8,6 +8,10 @@ The Skat, Backgammon, and Chess APIs power the bundled multiplayer games. They u
 | Backgammon | `/api/backgammon` | `GET state`, `model`; `POST` actions such as `newgame`, `roll`, `move`, `skip`, and `giveup`; `GET longpollstate/{clientState}`. |
 | Chess | `/api/chess` | `GET state`, `model`; `POST` actions such as `newgame`, `place`, `endgame`, and `giveup`; `GET longpollstate/{clientState}`. |
 
-Each game exposes its own login/logout and request/response models. A game's session is separate from the Myna account login. Clients should use the existing bundled game client as the authoritative example for session handshakes, action payloads, and long-poll state handling. Game routes are implementation-specific and are not a stable third-party API contract; inspect the matching controller and model classes before building an independent client.
+Each game exposes its own login/logout and request/response models. A game's session is separate from the Myna account login. Multiplayer login returns a secret game ticket; clients must treat it as an opaque, case-sensitive credential and send it in the `ticket` header. New tickets contain 256 random bits encoded as unpadded base64url, not the former six-character format. Do not log or share tickets. Login responses are marked `no-store`; the Skat administrator session list shows player names and times without tickets.
+
+Game sessions are held in server memory. Restarting the server clears active games and invalidates their tickets, so players must log in again. Existing game inactivity timeouts and logout behavior continue to apply; account logout does not itself revoke a game ticket.
+
+Clients should use the existing bundled game client as the authoritative example for session handshakes, action payloads, and long-poll state handling. Game routes are implementation-specific and are not a stable third-party API contract; inspect the matching controller and model classes before building an independent client.
 
 High-score endpoints are available under `/api/tetris/highscore`, `/api/tstetris/highscore`, and `/api/arkanoid/highscore` (`GET` to read and `POST` to submit). The version endpoint is `GET /api/version`.

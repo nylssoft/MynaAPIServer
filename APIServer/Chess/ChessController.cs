@@ -52,6 +52,7 @@ namespace APIServer.Chess
 
         [HttpPost]
         [Route("api/chess/login")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Login([FromBody] string username)
         {
             if (username?.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();

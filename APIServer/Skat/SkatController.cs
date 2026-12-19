@@ -54,6 +54,7 @@ namespace APIServer.Skat
 
         [HttpPost]
         [Route("api/skat/login")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Login([FromBody] string username)
         {
             if (username?.Length > Limits.MAX_USERNAME) throw new InputValueTooLargeException();

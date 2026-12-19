@@ -138,23 +138,14 @@ namespace APIServer.Backgammon
                         && userTickets.Count < 2
                         && username.Trim().Length > 0)
                 {
-                    // only lower chars and digits except 0 and o
-                    var pwdgen = new PasswordGenerator.PwdGen()
-                    {
-                        Symbols = "",
-                        UpperCharacters = "",
-                        LowerCharacters = "abcdefghijklmnpqrstuvwxyz",
-                        Digits = "123456789",
-                        Length = 6
-                    };
-                    var ticket = pwdgen.Generate();
+                    var ticket = GameTicket.GenerateUnique(userTickets);
                     var ctx = new Context
                     {
                         Name = username,
                         Created = DateTime.Now,
                         LastAccess = DateTime.Now
                     };
-                    userTickets[ticket] = ctx;
+                    userTickets.Add(ticket, ctx);
                     stateChanged = DateTime.UtcNow;
                     ret.Ticket = ticket;
                 }

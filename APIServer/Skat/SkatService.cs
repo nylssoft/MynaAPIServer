@@ -178,23 +178,14 @@ namespace APIServer.Skat
                     && username.Trim().Length > 0 &&
                     (allowedUsers == null || allowedUsers.Contains(username.ToLowerInvariant())))
                 {
-                    // only lower chars and digits except 0 and o
-                    var pwdgen = new PasswordGenerator.PwdGen()
-                    {
-                        Symbols = "",
-                        UpperCharacters = "",
-                        LowerCharacters = "abcdefghijklmnpqrstuvwxyz",
-                        Digits = "123456789",
-                        Length = 6
-                    };
-                    var ticket = pwdgen.Generate();
+                    var ticket = GameTicket.GenerateUnique(userTickets);
                     var ctx = new Context
                     {
                         Name = username,
                         Created = DateTime.Now,
                         LastAccess = DateTime.Now
                     };
-                    userTickets[ticket] = ctx;
+                    userTickets.Add(ticket, ctx);
                     stateChanged = DateTime.UtcNow;
                     ret.Ticket = ticket;
                     UpdateNextReservation(pwdManService);
@@ -994,7 +985,7 @@ namespace APIServer.Skat
                 var ret = new List<string>();
                 foreach (var t in userTickets)
                 {
-                    ret.Add($"[{t.Key}] => {t.Value.Name} / {t.Value.Created} / {t.Value.LastAccess}");
+                    ret.Add($"{t.Value.Name} / {t.Value.Created} / {t.Value.LastAccess}");
                 }
                 return ret;
             }
