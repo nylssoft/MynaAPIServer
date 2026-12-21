@@ -895,6 +895,31 @@ namespace APIServer.Skat
 
         // --- with skatadmin user role
 
+        public List<GameHistoryModel> ExportGameHistories(IPwdManService pwdManService, string authenticationToken)
+        {
+            var user = pwdManService.GetUserFromToken(authenticationToken);
+            if (!pwdManService.HasRole(user, "skatadmin"))
+            {
+                throw new AccessDeniedPermissionException();
+            }
+
+            var histories = new List<GameHistoryModel>();
+            var records = pwdManService.GetDbContext().DbSkatGameHistories.AsNoTracking().OrderBy(h => h.Id);
+            foreach (var record in records)
+            {
+                try
+                {
+                    histories.Add(SkatHistoryExport.Anonymize(record.History));
+                }
+                catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException || ex is ArgumentNullException)
+                {
+                    logger.LogError(ex, "Failed to export Skat game history {HistoryId}.", record.Id);
+                    throw new InvalidOperationException($"Failed to export Skat game history {record.Id}.", ex);
+                }
+            }
+            return histories;
+        }
+
         public bool DeleteResultModelById(IPwdManService pwdManService, string authenticationToken, long skatResultId)
         {
             var user = pwdManService.GetUserFromToken(authenticationToken);

@@ -316,6 +316,16 @@ namespace APIServer.Skat
 
         // --- authenticated users with skatadmin role
 
+        [HttpGet]
+        [Route("api/skat/gamehistories/export")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult ExportGameHistories()
+        {
+            var histories = SkatService.ExportGameHistories(PwdManService, GetToken());
+            Response.Headers.ContentDisposition = "attachment; filename=\"skat-game-histories.json\"";
+            return new JsonResult(histories);
+        }
+
         [HttpDelete]
         [Route("api/skat/resultbyid")]
         public IActionResult DeleteResultByid([FromBody] long id)

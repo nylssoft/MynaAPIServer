@@ -97,6 +97,8 @@ namespace APIServer.Skat
 
         // --- with skatadmin user role
 
+        List<GameHistoryModel> ExportGameHistories(IPwdManService pwdManService, string authenticationToken);
+
         bool DeleteResultModelById(IPwdManService pwdManService, string authenticationToken, long skatResultId);
 
         bool Reset(IPwdManService pwdManService, string authenticationToken);
