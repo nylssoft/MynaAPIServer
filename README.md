@@ -114,7 +114,7 @@ Check [the version endpoint](http://localhost:5000/api/version). The index redir
 
 ## Configure content
 
-- **Markdown:** Map page IDs to local files or document IDs in `PwdMan:Markdown`. Different languages can use different content. Set appropriate access roles for restricted pages and documents. See the [Markdown example](APIServer/sampledata/Example.md); the included cookie notice is a placeholder for site operators to customize.
+- **Markdown:** Map page IDs to local files or document IDs in `PwdMan:Markdown`. Different languages can use different content. Set appropriate access roles for restricted pages and documents. See the [Markdown example](APIServer/sampledata/Example.md); the included legal and cookie notices are placeholders for site operators to customize.
 - **Slideshows:** Configure separate JSON lists for [public photos](APIServer/sampledata/public-pictures.json) and [family photos](APIServer/sampledata/family-pictures.json). Entries can include captions and an alternate image for mobile displays.
 
 The server retains images used by its sample content. Separately hosted clients supply their own artwork. Deployments with custom Markdown or photo lists must keep the images those configurations reference. Profile photos are stored in the database; the server no longer migrates legacy photo files automatically. Before upgrading another deployment or deleting its legacy files, verify that its photos have been migrated. Deploy the updated TsMynaPortal before removing the old server-hosted default profile icon from an existing deployment.

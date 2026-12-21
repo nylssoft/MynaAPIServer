@@ -22,7 +22,10 @@
     <Content Include="sampledata\Example.md">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="sampledata\Help.md">
+    <Content Include="sampledata\Legal-de.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="sampledata\Legal.md">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="sampledata\Welcome-de.md">

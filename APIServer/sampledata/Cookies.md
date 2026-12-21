@@ -1,7 +1,7 @@
-# Cookies
+# Cookies and browser storage
 
-## About this page
+## About this notice
 
-This is a placeholder, not a cookie or privacy policy. The site operator should replace it with a notice describing the cookies and browser storage actually used by their deployment and any applicable consent choices.
+This sample is a placeholder, not a cookie or privacy policy. Before using it, replace it with a notice that accurately describes the cookies and other browser storage used by your deployment, along with any consent choices available to users.
 
-Applications are deployed separately and may use different browser storage or external services. Review each application and its configuration before publishing a notice.
+The portal, games, slideshow, and photo frame are deployed separately. They may use different browser storage or external services. Review each application and its configuration before publishing your notice.

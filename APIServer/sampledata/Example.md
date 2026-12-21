@@ -1,42 +1,53 @@
 # Markdown example
 
+This page demonstrates Markdown formatting and shows how to configure pages served by MynaAPIServer.
+
 ## Formatting
 
-Use standard Markdown for **bold**, *emphasis*, lists, links, and images. The API renders Markdown as HTML; the client decides how to display it.
+Use Markdown for **bold** and *emphasized* text, lists, links, and images. The API converts Markdown to HTML; the client controls how that HTML is displayed.
 
-- [Return to the sample welcome page](/desktop/?page=welcome)
+- [Open this example in the portal](/desktop/?page=example)
 - [MynaAPIServer documentation](https://github.com/nylssoft/MynaAPIServer)
+
+### Image
 
 ![Sample landscape](/images/sample/heimgartengrat.jpg)
 
-The portal link assumes TsMynaPortal is deployed at `/desktop/` on the same origin. The image is served by this API; route `/images/sample/` to the server if the portal uses a reverse proxy.
+The image is a separate file, not an attachment in this Markdown page. Its source is `APIServer/wwwroot/images/sample/heimgartengrat.jpg`. The publish profile excludes sample images, so deploy this file to `wwwroot/images/sample/` or replace the URL with an image hosted by your deployment. If you use a reverse proxy, route `/images/sample/` to the API. The portal link assumes TsMynaPortal is available at `/desktop/` on the same origin.
 
 ## Configure pages
 
-The following is an excerpt of the `PwdMan` section in `appsettings.json`. Paths are relative to the server's working directory:
+This excerpt shows the `Markdown` setting in `appsettings.json`. Content paths are relative to the server's working directory.
 
 ```json
 {
-  "StartPage": "welcome",
   "Markdown": [
+    { "Id": "copyright", "Content": "sampledata/Copyright.md" },
+    { "Id": "example", "Content": "sampledata/Example.md" },
     {
-      "Id": "welcome",
-      "Content": "sampledata/Welcome.md",
+      "Id": "legal",
+      "Content": "sampledata/Legal.md",
       "Languages": [
-        { "Language": "de", "Content": "sampledata/Welcome-de.md" }
+        { "Language": "de", "Content": "sampledata/Legal-de.md" }
       ]
     },
-    { "Id": "example", "Content": "sampledata/Example.md" }
+    {
+      "Id": "cookies",
+      "Content": "sampledata/Cookies.md",
+      "Languages": [
+        { "Language": "de", "Content": "sampledata/Cookies-de.md" }
+      ]
+    }
   ]
 }
 ```
 
-Request `/api/pwdman/markdown/welcome?locale=de-DE` for the German version, or open `/desktop/?page=welcome` in the portal. The portal uses its selected language; the API returns rendered HTML as a JSON string.
+Request `/api/pwdman/markdown/cookies?locale=de-DE` to retrieve the German cookie notice. To open the cookie notice in the portal, use `/desktop/?page=cookies`. The portal uses the language selected by the user. The API returns the rendered HTML as a JSON string.
 
-A numeric `Content` value can instead refer to a Markdown document ID. Set appropriate document sharing permissions before publishing it. Access restrictions apply to the whole configured page or document, not individual sections: use the configuration's `Role` field for a file-backed page, or the document's access role for a stored page. Do not put private content in a public page.
+Instead of a file path, `Content` can be a numeric Markdown document ID. Configure sharing permissions before making a document available. Access restrictions apply to the entire page or document, not to individual sections. For file-backed pages, set the configuration's `Role`; for stored documents, set the document's access role. Keep private content out of publicly accessible pages.
 
-## Slideshow and configuration
+## Slideshow photos
 
-`PwdMan:SlideShowPublicPhotos` and `PwdMan:SlideShowFamilyPhotos` select JSON photo lists. The slideshow client is deployed separately; image URLs must be accessible to it.
+`PwdMan:SlideShowPublicPhotos` and `PwdMan:SlideShowFamilyPhotos` point to JSON photo lists. The slideshow client is hosted separately, so make sure its image URLs are accessible to that client.
 
-See the [server README](https://github.com/nylssoft/MynaAPIServer#readme) for current deployment, security, and email configuration. Do not put secrets in Markdown pages or committed configuration.
+For deployment, security, and email configuration, see the [server README](https://github.com/nylssoft/MynaAPIServer#readme). Never include secrets in Markdown pages or committed configuration.

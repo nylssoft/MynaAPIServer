@@ -1,7 +1,7 @@
-# Cookies
+# Cookies und Browserdaten
 
-## Über diese Seite
+## Zu diesem Hinweis
 
-Dies ist ein Platzhalter und keine Cookie- oder Datenschutzerklärung. Der Betreiber sollte ihn durch einen Hinweis zu den tatsächlich verwendeten Cookies und Browserspeichern sowie gegebenenfalls zu Einwilligungsmöglichkeiten ersetzen.
+Dieser Beispieltext ist nur ein Platzhalter und keine Cookie- oder Datenschutzerklärung. Ersetzen Sie ihn vor der Verwendung durch einen Hinweis, der die in Ihrer Bereitstellung tatsächlich verwendeten Cookies und sonstigen Browserdaten sowie die verfügbaren Einwilligungsmöglichkeiten korrekt beschreibt.
 
-Die Anwendungen werden separat bereitgestellt und können unterschiedliche Browserspeicher oder externe Dienste verwenden. Prüfe vor der Veröffentlichung jede Anwendung und ihre Konfiguration.
+Das Portal, die Spiele, die Diashow und der digitale Bilderrahmen werden separat bereitgestellt. Sie können unterschiedliche Browserdaten speichern oder externe Dienste nutzen. Prüfen Sie jede Anwendung und ihre Konfiguration, bevor Sie den Hinweis veröffentlichen.
