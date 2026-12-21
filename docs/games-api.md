@@ -6,7 +6,9 @@ The Skat, Backgammon, and Chess APIs power the bundled multiplayer games. They u
 | --- | --- | --- |
 | Skat | `/api/skat` | `GET state`, `model`, `result(s)`, `gamehistory`; `POST` game actions such as `newgame`, `bid`, `playcard`, and `collectstitch`; `GET longpollstate/{clientState}`. |
 | Backgammon | `/api/backgammon` | `GET state`, `model`; `POST` actions such as `newgame`, `roll`, `move`, `skip`, and `giveup`; `GET longpollstate/{clientState}`. |
-| Chess | `/api/chess` | `GET state`, `model`; `POST` actions such as `newgame`, `place`, `endgame`, and `giveup`; `GET longpollstate/{clientState}`. |
+| Chess | `/api/chess` | Multiplayer: `GET state`, `model`; `POST` actions such as `newgame`, `place`, `endgame`, and `giveup`; `GET longpollstate/{clientState}`. |
+
+Chess computer games run in the TsChess browser client and do not use server chess endpoints. The server chess API supports multiplayer only; its sessions, rules, clocks, and moves remain server-controlled.
 
 Each game exposes its own login/logout and request/response models. A game's session is separate from the Myna account login. Multiplayer login returns a secret game ticket; clients must treat it as an opaque, case-sensitive credential and send it in the `ticket` header. New tickets contain 256 random bits encoded as unpadded base64url, not the former six-character format. Do not log or share tickets. Login responses are marked `no-store`; the Skat administrator session list shows player names and times without tickets.
 

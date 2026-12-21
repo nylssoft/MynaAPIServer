@@ -22,9 +22,5 @@ namespace APIServer.Chess.Model
         public string MyColor { get; set; }
 
         public string GameOption { get; set; }
-
-        public int Level { get; set; }
-
-        public string ChessEngineName { get; set; }
     }
 }

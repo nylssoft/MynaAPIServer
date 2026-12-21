@@ -36,8 +36,6 @@ namespace APIServer.Chess
 
         long StartNewGame(string ticket, StartGameModel startGameModel);
 
-        long PlayAgainstComputer(string ticket);
-
         long EndGame(string ticket);
 
         long GiveUp(string ticket);

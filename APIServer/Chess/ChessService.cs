@@ -19,11 +19,9 @@ using APIServer.Chess.Core;
 using APIServer.Chess.Model;
 using APIServer.PwdMan;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace APIServer.Chess
 {
@@ -39,16 +37,9 @@ namespace APIServer.Chess
 
         private Chessboard chessboard;
 
-        private ChessEngine chessengine;
-
-        private bool computerGame;
-
-        private readonly ILogger logger;
-
-        public ChessService(IConfiguration configuration, ILogger<ChessService> logger)
+        public ChessService(IConfiguration configuration)
         {
             Configuration = configuration;
-            this.logger = logger;
         }
 
         // --- without authentication
@@ -73,10 +64,6 @@ namespace APIServer.Chess
                     if (diff > timeout * 60) // reset game after inactivity
                     {
                         chessboard = null;
-                        if (IsComputerGame())
-                        {
-                            StopChessEngine();
-                        }
                         userTickets.Clear();
                         stateChanged = nowUtc;
                         break;
@@ -123,7 +110,7 @@ namespace APIServer.Chess
                 }
                 if (string.IsNullOrEmpty(ret.Ticket) && !ret.IsAuthenticationRequired &&
                     !userTickets.Values.Any((v) => string.Equals(v.Name, username, StringComparison.OrdinalIgnoreCase))
-                    && chessboard == null && (userTickets.Count < 2 && !IsComputerGame() || userTickets.Count == 1)
+                    && chessboard == null && userTickets.Count < 2
                     && username.Trim().Length > 0)
                 {
                     var ticket = GameTicket.GenerateUnique(userTickets);
@@ -152,10 +139,6 @@ namespace APIServer.Chess
                 if (ctx != null)
                 {
                     chessboard = null;
-                    if (IsComputerGame())
-                    {
-                        StopChessEngine();
-                    }
                     userTickets.Remove(ticket);
                     foreach (var c in userTickets.Values)
                     {
@@ -171,15 +154,11 @@ namespace APIServer.Chess
         {
             lock (mutex)
             {
-                var options = GetOptions();
                 var ret = new ChessModel
                 {
                     State = GetState(),
                     AllUsers = GetAllUsers(),
-                    IsBoardFull = userTickets.Count == 2 || IsComputerGame() && userTickets.Count == 1,
-                    IsComputerGame = IsComputerGame(),
-                    CanPlayAgainstComputer = CanPlayAgainstComputer(),
-                    ChessEngineNames = GetChessEngineNames()
+                    IsBoardFull = userTickets.Count == 2
                 };
                 var ctx = GetContext(ticket);
                 if (ctx != null)
@@ -257,10 +236,6 @@ namespace APIServer.Chess
                         {
                             if (move.Item1 == placeModel.ToRow && move.Item2 == placeModel.ToColumn)
                             {
-                                if (IsComputerGame())
-                                {
-                                    SendChessEngineUserMove(figure, placeModel);
-                                }
                                 // ok to move
                                 if (chessboard.Place(figure, placeModel.ToRow, placeModel.ToColumn))
                                 {
@@ -287,20 +262,11 @@ namespace APIServer.Chess
                     chessboard.GameOver &&
                     !chessboard.NextGameRequested)
                 {
-                    if (IsComputerGame())
+                    foreach (var c in userTickets.Values)
                     {
-                        chessboard = new Chessboard(chessboard.BlackPlayer, chessboard.WhitePlayer, chessboard.GameOption);
-                        chessboard.GameStarted = true;
-                        PlayChessEngineNewGame(ctx, chessboard);
+                        c.StartGameConfirmed = false;
                     }
-                    else
-                    {
-                        foreach (var c in userTickets.Values)
-                        {
-                            c.StartGameConfirmed = false;
-                        }
-                        chessboard.NextGameRequested = true;
-                    }
+                    chessboard.NextGameRequested = true;
                     ctx.StartGameConfirmed = true;
                     stateChanged = DateTime.UtcNow;
                 }
@@ -347,24 +313,11 @@ namespace APIServer.Chess
             lock (mutex)
             {
                 var ctx = GetContext(ticket);
-                if (ctx != null && chessboard == null && (IsComputerGame() || userTickets.Count == 2))
+                if (ctx != null && chessboard == null && userTickets.Count == 2)
                 {
-                    ChessEngineOption engineOpt = null;
-                    if (IsComputerGame())
-                    {
-                        engineOpt = GetOptions().ChessEngines.SingleOrDefault((opt) => opt.Name == startGameModel.ChessEngineName);
-                        if (engineOpt == null)
-                        {
-                            throw new ArgumentException($"Invalid chess engine '{startGameModel.ChessEngineName}'.");
-                        }
-                        if (startGameModel.Level < 1 || startGameModel.Level > 9)
-                        {
-                            throw new ArgumentException($"Invalid level ${startGameModel.Level}.");
-                        }
-                    }
                     var users = userTickets.Values.OrderBy(ctx => ctx.Created).ToList();
                     string whitePlayer = users[0].Name;
-                    string blackPlayer = !computerGame ? users[1].Name : engineOpt.Name;
+                    string blackPlayer = users[1].Name;
                     if (startGameModel.MyColor == "W" && ctx.Name != whitePlayer ||
                         startGameModel.MyColor == "B" && ctx.Name != blackPlayer)
                     {
@@ -378,34 +331,8 @@ namespace APIServer.Chess
                         "chess60" => GameOption.Chess60,
                         _ => GameOption.FastChess
                     };
-                    if (IsComputerGame() && gameOption == GameOption.FastChess)
-                    {
-                        gameOption = GameOption.Chess15;
-                    }
                     chessboard = new Chessboard(whitePlayer, blackPlayer, gameOption);
                     ctx.StartGameConfirmed = true;
-                    if (IsComputerGame())
-                    {
-                        StartChessEngine(engineOpt);
-                        chessengine.Level = startGameModel.Level;
-                        chessboard.GameStarted = true;
-                        PlayChessEngineNewGame(ctx, chessboard);
-                    }
-                    stateChanged = DateTime.UtcNow;
-                }
-                return GetStateChanged();
-            }
-        }
-
-        public long PlayAgainstComputer(string ticket)
-        {
-            lock (mutex)
-            {
-                var ctx = GetContext(ticket);
-                if (ctx != null && chessboard == null && userTickets.Count == 1)
-                {
-                    StopChessEngine();
-                    computerGame = true;
                     stateChanged = DateTime.UtcNow;
                 }
                 return GetStateChanged();
@@ -452,10 +379,6 @@ namespace APIServer.Chess
                     foreach (var c in userTickets.Values)
                     {
                         c.StartGameConfirmed = false;
-                    }
-                    if (IsComputerGame())
-                    {
-                        StopChessEngine();
                     }
                     stateChanged = DateTime.UtcNow;
                 }
@@ -578,75 +501,6 @@ namespace APIServer.Chess
                Row = move.Row,
                Column = move.Column
            };
-        }
-
-        // --- chess engine support
-
-        private bool IsComputerGame()
-        {
-            return computerGame;
-        }
-
-        private bool CanPlayAgainstComputer()
-        {
-            return GetOptions().ChessEngines.Count > 0;
-        }
-
-        private List<string> GetChessEngineNames()
-        {
-            return GetOptions().ChessEngines.Select(o => o.Name).ToList();
-        }
-
-        private void StopChessEngine()
-        {
-            if (chessengine != null)
-            {
-                chessengine.Quit();
-                chessengine = null;
-            }
-            computerGame = false;
-        }
-
-        private void StartChessEngine(ChessEngineOption opt)
-        {
-            StopChessEngine();
-            chessengine = new ChessEngine(opt.File, opt.UseUCI, OnChessEngineMoveCompleted, logger);
-            computerGame = true;
-        }
-
-        private void OnChessEngineMoveCompleted(int fromRow, int fromColumn, int toRow, int toColumn)
-        {
-            lock (mutex)
-            {
-                var figure = chessboard.Get(fromRow, fromColumn);
-                if (figure != null)
-                {
-                    chessboard.Place(figure, toRow, toColumn);
-                    chessboard.UpdateState();
-                    stateChanged = DateTime.UtcNow;
-                }
-            }
-        }
-
-        private void SendChessEngineUserMove(Figure figure, PlaceModel placeModel)
-        {
-            if (chessengine != null)
-            {
-                var fromRow = figure.Row;
-                var fromColumn = figure.Column;
-                var toRow = placeModel.ToRow;
-                var toColumn = placeModel.ToColumn;
-                Task.Delay(5000).ContinueWith(
-                    _ => chessengine.MoveUserFigure(fromRow, fromColumn, toRow, toColumn));
-            }
-        }
-
-        private void PlayChessEngineNewGame(Context ctx, Chessboard chessboard)
-        {
-            if (chessengine != null)
-            {
-                chessengine.StartNewGame(ctx.Name == chessboard.BlackPlayer);
-            }
         }
     }
 }

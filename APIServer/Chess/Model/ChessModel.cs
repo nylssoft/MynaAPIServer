@@ -30,11 +30,5 @@ namespace APIServer.Chess.Model
         public BoardModel Board { get; set; }
 
         public bool IsBoardFull { get; set; } = false;
-
-        public bool IsComputerGame { get; set; } = false;
-
-        public bool CanPlayAgainstComputer { get; set; } = false;
-
-        public List<string> ChessEngineNames { get; set; } = new List<string>();
     }
 }

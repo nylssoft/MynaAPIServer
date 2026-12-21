@@ -15,8 +15,6 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-using System.Collections.Generic;
-
 namespace APIServer.Chess
 {
     public class ChessOptions
@@ -24,7 +22,5 @@ namespace APIServer.Chess
         public int SessionTimeout { get; set; } = 30;
 
         public int GameOverTimeout { get; set; } = 5;
-
-        public List<ChessEngineOption> ChessEngines { get; set; } = new List<ChessEngineOption>();
     }
 }
