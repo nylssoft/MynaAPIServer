@@ -77,5 +77,19 @@ namespace APIServer.HighScore
             return new JsonResult(TetrisService.AddHighScore(IHighScoreService.ARKANOID, value));
         }
 
+        [HttpGet]
+        [Route("api/bomb-runner/highscore")]
+        public IActionResult GetBombRunnerHighScores()
+        {
+            return new JsonResult(TetrisService.GetHighScores(IHighScoreService.BOMB_RUNNER));
+        }
+
+        [HttpPost]
+        [Route("api/bomb-runner/highscore")]
+        public IActionResult AddBombRunnerHighScore([FromBody] HighScore value)
+        {
+            return new JsonResult(TetrisService.AddHighScore(IHighScoreService.BOMB_RUNNER, value));
+        }
+
     }
 }

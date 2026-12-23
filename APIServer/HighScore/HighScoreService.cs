@@ -76,7 +76,8 @@ namespace APIServer.HighScore
         public bool AddHighScore(string game, HighScore highScore)
         {
             if (highScore == null ||
-                game != IHighScoreService.TETRIS && game != IHighScoreService.ARKANOID && game != IHighScoreService.TSTETRIS ||
+                game != IHighScoreService.TETRIS && game != IHighScoreService.ARKANOID &&
+                game != IHighScoreService.TSTETRIS && game != IHighScoreService.BOMB_RUNNER ||
                 highScore.Name == null ||
                 highScore.Name.Length == 0 ||
                 highScore.Name.Length > Limits.MAX_HIGHSCORE_NAME ||
@@ -92,6 +93,11 @@ namespace APIServer.HighScore
                 {
                     return false;
                 }
+            }
+            if (game == IHighScoreService.BOMB_RUNNER &&
+                (highScore.Name.Length != 3 || highScore.Name.Any(character => character < 'A' || character > 'Z')))
+            {
+                return false;
             }
             var dbContext = GetDbContext();
             var highScores = dbContext.DbHighScores.Where(h => h.Game == game).OrderByDescending(sc => sc.Score).ToList();

@@ -27,6 +27,8 @@ namespace APIServer.HighScore
 
         const string ARKANOID = "arkanoid";
 
+        const string BOMB_RUNNER = "bomb-runner";
+
         List<HighScore> GetHighScores(string game);
 
         bool AddHighScore(string game, HighScore highScore);

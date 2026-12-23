@@ -26,4 +26,4 @@ The stateless Skat and Backgammon computer-game APIs accept at most 2 MiB of bas
 
 Clients should use the existing bundled game client as the authoritative example for session handshakes, action payloads, and long-poll state handling. Game routes are implementation-specific and are not a stable third-party API contract; inspect the matching controller and model classes before building an independent client.
 
-High-score endpoints are available under `/api/tetris/highscore`, `/api/tstetris/highscore`, and `/api/arkanoid/highscore` (`GET` to read and `POST` to submit). The version endpoint is `GET /api/version`.
+High-score endpoints are available under `/api/tetris/highscore`, `/api/tstetris/highscore`, `/api/arkanoid/highscore`, and `/api/bomb-runner/highscore` (`GET` to read and `POST` to submit). Bomb Runner entries require exactly three uppercase A-Z initials. The version endpoint is `GET /api/version`.
